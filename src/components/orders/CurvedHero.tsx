@@ -1,7 +1,8 @@
 "use client";
 
+import { GuestShopBadge } from "@/components/ShopLogo";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ClipboardList, ConciergeBell, Flame, Search, ShoppingBag, Smile, UtensilsCrossed } from "lucide-react";
+import { Check, ClipboardList, ConciergeBell, Flame, Search, ShoppingBag, Smile } from "lucide-react";
 import type { OrderStage } from "@/lib/order";
 import { STAGES } from "@/lib/order";
 import { ChefMascot } from "@/components/mascot/ChefMascot";
@@ -79,9 +80,7 @@ export function CurvedHero({
 
       {/* top bar */}
       <div className="absolute inset-x-4 top-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-[380px]:inset-x-5">
-        <div className="grid size-11 place-items-center rounded-full bg-white text-leaf-600 shadow-soft">
-          <UtensilsCrossed className="size-5" strokeWidth={2.2} />
-        </div>
+        <GuestShopBadge />
         <div className="text-center whitespace-nowrap">
           <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">Your Order</h1>
           <p className="text-[11.5px] font-medium text-ink-text/55">

@@ -2,6 +2,7 @@ import { Suspense, type ReactNode } from "react";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { ScanPrompt } from "@/components/ScanPrompt";
+import { ShopLogoProvider } from "@/components/ShopLogo";
 import { ShopPaused } from "@/components/ShopPaused";
 import { TablePresence } from "@/components/TablePresence";
 import { ThemeSync } from "@/components/ThemeSync";
@@ -27,18 +28,20 @@ async function TableGate({ params, children }: { params: LayoutProps<"/table/[ta
   let name: string;
   let themeColor: string | null;
   let darkColor: string | null;
+  let logo: string | null;
   try {
-    [allowed, name, themeColor, darkColor] = await withStore({}, () => [
+    [allowed, name, themeColor, darkColor, logo] = await withStore({}, () => [
       canUseTable((c) => jar.get(c)?.value, n),
       shopName(),
       state().settings.receipt?.themeColor ?? null,
       state().settings.receipt?.darkColor ?? null,
+      state().settings.receipt?.logo || null,
     ] as const);
   } catch (e) {
     if (e instanceof TrialEndedError) return <ShopPaused />;
     throw e;
   }
-  if (!allowed) return <ScanPrompt name={name} />;
+  if (!allowed) return <ScanPrompt name={name} logo={logo} />;
   return (
     <>
       {/* this restaurant's colours in the first HTML (no green flash), and kept on the page while it runs */}
@@ -47,7 +50,7 @@ async function TableGate({ params, children }: { params: LayoutProps<"/table/[ta
       </style>
       <ThemeSync color={themeColor} dark={darkColor} />
       <TablePresence table={n} />
-      {children}
+      <ShopLogoProvider logo={logo}>{children}</ShopLogoProvider>
     </>
   );
 }

@@ -7,13 +7,25 @@ import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
 import { LoginScreen } from "@/components/onboard/LoginScreen";
 import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
 import { applyThemeColor } from "@/lib/theme-color";
+import { ShopLoading, rememberShopMark } from "@/components/ShopLogo";
 
 /**
  * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
  * Registered restaurants sign in with email + password (and see the plans screen once the free
  * trial ends); the demo store keeps the staff PIN pad. Used by the kitchen and the counter screens.
  */
-export function StaffGate({ title, icon, children }: { title: string; icon: ReactNode; children: (onSignedOut: () => void) => ReactNode }) {
+export function StaffGate({
+  area = "counter",
+  title,
+  icon,
+  children,
+}: {
+  /** which screen this guards: restaurants with a password login sign in to each one separately */
+  area?: "counter" | "kitchen";
+  title: string;
+  icon: ReactNode;
+  children: (onSignedOut: () => void) => ReactNode;
+}) {
   const [info, setInfo] = useState<StaffInfo | null>(null);
   const [plans, setPlans] = useState(false);
 
@@ -38,41 +50,33 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
     };
   }, [load]);
 
-  const signedOut = useCallback(() => setInfo((i) => (i ? { ...i, staff: false } : i)), []);
+  const signedOut = useCallback(
+    () => setInfo((i) => (i ? (area === "kitchen" && i.mode === "password" ? { ...i, kitchen: false } : { ...i, staff: false, kitchen: false }) : i)),
+    [area],
+  );
   const signOut = useCallback(() => {
-    void fetch("/api/staff", { method: "DELETE" }).finally(() => {
+    void fetch(area === "kitchen" ? "/api/staff?area=kitchen" : "/api/staff", { method: "DELETE" }).finally(() => {
       setPlans(false);
       signedOut();
     });
-  }, [signedOut]);
+  }, [area, signedOut]);
 
-  const staff = info?.staff ?? null;
+  // the owner's login opens the counter; the Kitchen PIN opens the kitchen (one staff PIN opens both)
+  const staff = info === null ? null : area === "kitchen" && info.mode === "password" ? Boolean(info.kitchen) : info.staff;
 
   useEffect(() => {
     // every restaurant uses its own colour; the demo store (no tenant) uses the default green —
     // so a tab that switches between restaurants never keeps the previous one's colour
-    if (info) applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
+    if (!info) return;
+    applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
+    // remember the logo, so the next loading screen shows it straight away
+    const t = info.tenant;
+    if (t) rememberShopMark({ slug: t.slug, name: t.name, logo: t.logo ?? null });
   }, [info]);
 
   if (staff === null) {
     return (
-      <div role="status" aria-label="Loading" className="grid h-dvh place-items-center bg-backdrop">
-        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4 }} className="flex flex-col items-center gap-4">
-          <span className="relative grid size-20 place-items-center rounded-full bg-white text-leaf-600 shadow-lift">
-            <span aria-hidden="true" className="absolute inset-0 animate-spin rounded-full border-[3px] border-leaf-100 border-t-leaf-500" />
-            <svg className="size-9 animate-[pop-in_.6s_backwards]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 34h36" />
-              <path d="M10 34a14 14 0 0 1 28 0" />
-              <path d="M24 14v-4M21 10h6" />
-            </svg>
-          </span>
-          <span className="flex gap-1.5" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <i key={i} className="size-2 animate-bounce rounded-full bg-leaf-500" style={{ animationDelay: `${i * 0.15}s` }} />
-            ))}
-          </span>
-        </motion.div>
-      </div>
+      <ShopLoading />
     );
   }
   const tenant = info!.tenant;
@@ -81,12 +85,16 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
       return (
         <LoginScreen
           inGate
+          area={area}
           tenant={tenant}
-          notice={info!.error ?? null}
-          onSignedIn={({ slug }) => {
-            // signed in to a different restaurant than this page: open that one
+          notice={
+            info!.error ??
+            (area === "kitchen" && tenant && !tenant.kitchenPinSet ? "No Kitchen PIN yet — the owner makes one on the counter: Kitchen setup → Kitchen login." : null)
+          }
+          onSignedIn={({ slug, view }) => {
+            // signed in to the other screen, or to a different restaurant than this page: open that one
             // (a full page load, so the new restaurant's cookie and data are picked up)
-            if (tenant && slug !== tenant.slug) window.location.replace(`/r/${slug}${window.location.pathname.replace(/^\/r\/[^/]+/, "")}`);
+            if (view !== area || (tenant && slug !== tenant.slug)) window.location.replace(`/r/${slug}/${view}`);
             else void load();
           }}
         />

@@ -1,5 +1,6 @@
 "use client";
 
+import { rememberShopMark } from "@/components/ShopLogo";
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
@@ -361,6 +362,8 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
     const receipt: ShopReceiptSettings = { ...rest, name: f.name.trim(), address: joinAddress(f) };
     if (await post({ action: "save-receipt", receipt }, "Shop details saved")) {
       setSaved(f);
+      // the sidebar, loading screen and other open screens show the new name and logo at once
+      if (registered) rememberShopMark({ name: f.name.trim(), logo: f.logo || null });
       // keep the name in the platform's client list (and the sign-in screen) in step
       if (registered && f.name.trim() !== saved.name.trim()) {
         void fetch("/api/tenants/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: f.name.trim() }) }).catch(() => {});

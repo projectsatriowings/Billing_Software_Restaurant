@@ -6,6 +6,7 @@ import { ChefHat, Check, Loader2, Plus, Rows3, Trash2 } from "lucide-react";
 import { useLive } from "@/lib/use-live";
 import type { MenuAdminView } from "@/server/menu";
 import { PageSkeleton, useCounterSignOut } from "./CounterShell";
+import { KitchenLoginCard } from "./KitchenLoginCard";
 
 /**
  * Counter → Kitchen setup. Every shop is different: some cook everything in one kitchen, some have a
@@ -69,6 +70,9 @@ export function KitchenSetupScreen() {
           <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Kitchen setup</h1>
           <p className="mt-1 text-[13.5px] font-medium text-muted">How orders reach your kitchen. Changes show on the kitchen screen straight away.</p>
         </header>
+
+        {/* the kitchen screen's own sign-in (Shop ID + Kitchen PIN) */}
+        <KitchenLoginCard onToast={setToast} />
 
         {/* one kitchen, or separate sections */}
         <section data-tour="kitchen-mode" style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">

@@ -1,7 +1,8 @@
 import { bad, body } from "@/server/http";
 import { state, withStore } from "@/server/db";
 import { resolveTenant, trialEnded, type TenantRecord } from "@/server/master";
-import { clearStaffCookie, isStaff, loginMode, pinMatches, staffCookie } from "@/server/staff";
+import { clearKitchenCookie, clearStaffCookie, isKitchenStaff, isStaff, loginMode, pinMatches, staffCookie } from "@/server/staff";
+import type { KitchenLogin } from "@/server/types";
 
 /** Which restaurant this request is for: /r/<slug> header first, then the device's abc_tenant cookie. */
 function slugOf(req: Request) {
@@ -18,7 +19,7 @@ function slugOf(req: Request) {
 const DAY = 86_400_000;
 
 /** What the sign-in / lock screens show about the restaurant. */
-async function tenantView(t: TenantRecord) {
+async function tenantView(t: TenantRecord, kitchenLogin: KitchenLogin | null) {
   const receipt = await withStore({}, () => state().settings.receipt, t).catch(() => null);
   const now = Date.now();
   return {
@@ -34,19 +35,33 @@ async function tenantView(t: TenantRecord) {
     planExpiresAt: t.planExpiresAt,
     trialDaysLeft: t.status === "trial" && t.planExpiresAt !== null ? Math.max(0, Math.ceil((t.planExpiresAt - now) / DAY)) : null,
     locked: trialEnded(t, now),
+    /** has the counter made a Kitchen PIN yet? */
+    kitchenPinSet: Boolean(kitchenLogin),
   };
 }
 
-/** Is this device signed in as staff, and how does this restaurant sign in? */
+/**
+ * Is this device signed in, and how does this restaurant sign in?
+ * `staff` = the counter (owner's login), `kitchen` = the kitchen screen (Kitchen PIN).
+ */
 export async function GET(req: Request) {
   const slug = slugOf(req);
-  if (!slug) return Response.json({ staff: isStaff(req, undefined), mode: "pin", tenant: null });
+  if (!slug) {
+    const staff = isStaff(req, undefined);
+    return Response.json({ staff, kitchen: staff, mode: "pin", tenant: null });
+  }
   try {
     const t = await resolveTenant(slug);
-    return Response.json({ staff: isStaff(req, t), mode: loginMode(t), tenant: await tenantView(t) });
+    const kitchenLogin = t.passwordHash ? await withStore({}, () => state().settings.kitchenLogin, t).catch(() => null) : null;
+    return Response.json({
+      staff: isStaff(req, t),
+      kitchen: isKitchenStaff(req, t, kitchenLogin),
+      mode: loginMode(t),
+      tenant: await tenantView(t, kitchenLogin),
+    });
   } catch (e) {
     // unknown or suspended restaurant: show the message on the sign-in screen
-    return Response.json({ staff: false, mode: "password", tenant: null, error: e instanceof Error ? e.message : "Restaurant not found" });
+    return Response.json({ staff: false, kitchen: false, mode: "password", tenant: null, error: e instanceof Error ? e.message : "Restaurant not found" });
   }
 }
 
@@ -61,7 +76,14 @@ export async function POST(req: Request) {
   return Response.json({ staff: true }, { headers: { "Set-Cookie": staffCookie(7, t) } });
 }
 
-/** Sign out. */
-export async function DELETE() {
-  return Response.json({ staff: false }, { headers: { "Set-Cookie": clearStaffCookie() } });
+/**
+ * Sign out: `?area=kitchen` signs this device out of the kitchen screen only (the counter stays
+ * signed in); otherwise out of the counter. Shops with one staff PIN sign out of both.
+ */
+export async function DELETE(req: Request) {
+  const kitchen = new URL(req.url).searchParams.get("area") === "kitchen";
+  const slug = slugOf(req);
+  const t = kitchen && slug ? await resolveTenant(slug).catch(() => undefined) : undefined;
+  const ownKitchenLogin = Boolean(t?.passwordHash);
+  return Response.json({ staff: false }, { headers: { "Set-Cookie": kitchen && ownKitchenLogin ? clearKitchenCookie() : clearStaffCookie() } });
 }

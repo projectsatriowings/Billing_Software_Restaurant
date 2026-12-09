@@ -211,7 +211,7 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
             </RoundBtn>
             <RoundBtn
               label="Sign out"
-              onClick={() => void fetch("/api/staff", { method: "DELETE" }).then(onSignedOut)}
+              onClick={() => void fetch("/api/staff?area=kitchen", { method: "DELETE" }).then(onSignedOut)}
             >
               <LogOut className="size-[18px]" />
             </RoundBtn>

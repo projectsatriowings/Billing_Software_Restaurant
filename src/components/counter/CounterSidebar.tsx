@@ -7,6 +7,7 @@ import { motion } from "motion/react";
 import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, Store, UtensilsCrossed, Wallet } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
 import { fetchStaff } from "@/components/onboard/kit";
+import { LogoImage, SHOP_UPDATED, type ShopMarkInfo } from "@/components/ShopLogo";
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { href: "/counter", label: "Dashboard", icon: LayoutDashboard },
@@ -29,13 +30,27 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
   const [leaving, setLeaving] = useState(false);
   // a registered restaurant shows its own name; the demo store keeps the default
   const [shopName, setShopName] = useState(RESTAURANT.name);
+  const [logo, setLogo] = useState<string | null>(null);
   useEffect(() => {
     let alive = true;
     fetchStaff()
-      .then((d) => alive && d.tenant && setShopName(d.tenant.name))
+      .then((d) => {
+        if (!alive || !d.tenant) return;
+        setShopName(d.tenant.name);
+        setLogo(d.tenant.logo ?? null);
+      })
       .catch(() => {});
+    // a new name or logo saved in Shop settings shows here at once
+    const onUpdate = (e: Event) => {
+      const m = (e as CustomEvent<Partial<ShopMarkInfo> | null>).detail;
+      if (!m) return;
+      if (m.name) setShopName(m.name);
+      if (m.logo !== undefined) setLogo(m.logo);
+    };
+    window.addEventListener(SHOP_UPDATED, onUpdate);
     return () => {
       alive = false;
+      window.removeEventListener(SHOP_UPDATED, onUpdate);
     };
   }, []);
 
@@ -51,11 +66,15 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
       <span aria-hidden="true" className="hidden md:block absolute bottom-40 -left-10 size-56 rounded-full bg-white/[.04]" />
       <span aria-hidden="true" className="hidden md:block absolute -top-16 -right-16 size-40 rounded-full bg-leaf-500/10 blur-2xl" />
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} className="flex items-center gap-2 md:mb-10 md:block md:text-center">
-        <svg className="size-8 text-leaf-400 drop-shadow-[0_6px_14px_color-mix(in_srgb,var(--color-leaf-400)_35%,transparent)] md:mx-auto md:mb-2 md:size-[52px]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 34h36" />
-          <path d="M10 34a14 14 0 0 1 28 0" />
-          <path d="M24 14v-4M21 10h6" />
-        </svg>
+        {logo ? (
+          <LogoImage logo={logo} className="size-9 shrink-0 rounded-[12px] p-0.5 shadow-[0_6px_14px_rgb(0_0_0/0.25)] md:mx-auto md:mb-3 md:size-[64px] md:rounded-[18px] md:p-1" />
+        ) : (
+          <svg className="size-8 text-leaf-400 drop-shadow-[0_6px_14px_color-mix(in_srgb,var(--color-leaf-400)_35%,transparent)] md:mx-auto md:mb-2 md:size-[52px]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 34h36" />
+            <path d="M10 34a14 14 0 0 1 28 0" />
+            <path d="M24 14v-4M21 10h6" />
+          </svg>
+        )}
         <div>
           <b className="block text-[15px] leading-tight font-extrabold tracking-tight md:text-[19px]">{shopName}</b>
           <small className="hidden text-[11px] font-semibold text-white/55 md:block">Counter</small>

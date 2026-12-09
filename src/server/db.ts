@@ -191,7 +191,7 @@ const emptyState = (): State => ({
   takeaway: [],
   soldOut: [],
   tableConfig: [],
-  settings: { baseUrl: null, receipt: null, rooms: null, stations: null, wifi: null, payments: null },
+  settings: { baseUrl: null, receipt: null, rooms: null, stations: null, wifi: null, payments: null, kitchenLogin: null },
   menu: [],
   seen: {},
   games: null,
@@ -316,6 +316,7 @@ function toState(results: pg.QueryResult[], scope: Scope, now: number): State {
     if (r.key === "stations" && Array.isArray(r.value) && r.value.length) s.settings.stations = r.value;
     if (r.key === "wifi" && r.value && typeof r.value === "object") s.settings.wifi = r.value;
     if (r.key === "payments" && r.value && typeof r.value === "object") s.settings.payments = r.value;
+    if (r.key === "kitchen_login" && r.value && typeof r.value === "object") s.settings.kitchenLogin = r.value;
   }
 
   s.tableConfig = rows.tables.map((r) => ({
@@ -452,6 +453,7 @@ function rowsOf(s: State, now: number): TableRows[] {
   if (s.settings.stations) settings.set("stations", { key: "stations", value: JSON.stringify(s.settings.stations) });
   if (s.settings.wifi) settings.set("wifi", { key: "wifi", value: JSON.stringify(s.settings.wifi) });
   if (s.settings.payments) settings.set("payments", { key: "payments", value: JSON.stringify(s.settings.payments) });
+  if (s.settings.kitchenLogin) settings.set("kitchen_login", { key: "kitchen_login", value: JSON.stringify(s.settings.kitchenLogin) });
   const tables = map(s.tableConfig, (c) => String(c.table), (c) => ({
     table_no: c.table,
     seats: c.seats,
@@ -556,7 +558,7 @@ function rowsOf(s: State, now: number): TableRows[] {
     { table: "order_rounds", key: ["id"], rows: rounds, deletable: true },
     { table: "order_items", key: ["id"], rows: orderItems, deletable: true },
     { table: "table_requests", key: ["id"], rows: requests },
-    { table: "guest_seen", key: ["table_no"], rows: seen },
+    { table: "guest_seen", key: ["table_no"], rows: seen, deletable: true },
   ];
   if (s.games) {
     const gm = s.games;

@@ -1,9 +1,10 @@
 "use client";
 
+import { GuestShopBadge } from "@/components/ShopLogo";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, BellRing, Search, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, BellRing, Search, ShoppingBag, X } from "lucide-react";
 import { BottomNav } from "@/components/BottomNav";
 import { HERO_PATH, VIEW_H, VIEW_W, pctY } from "@/components/orders/geometry";
 import { indexMenu, type MenuView } from "@/lib/menu";
@@ -144,9 +145,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
 
           {/* top bar */}
           <div className="pointer-events-none absolute inset-x-4 top-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-[380px]:inset-x-5">
-            <div className="grid size-11 place-items-center rounded-full bg-white text-leaf-600 shadow-soft">
-              <UtensilsCrossed className="size-5" strokeWidth={2.2} />
-            </div>
+            <GuestShopBadge />
             <div className="text-center whitespace-nowrap">
               <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">{shopName}</h1>
               <p className="text-[11.5px] font-medium text-ink-text/55">Table {table} · Dine-in</p>

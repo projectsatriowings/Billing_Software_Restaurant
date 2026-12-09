@@ -7,7 +7,7 @@ import { KitchenScreen } from "./KitchenScreen";
 /** Kitchen screen behind the staff PIN. */
 export function KitchenApp() {
   return (
-    <StaffGate title="Kitchen sign-in" icon={<ChefHat className="size-8" />}>
+    <StaffGate area="kitchen" title="Kitchen sign-in" icon={<ChefHat className="size-8" />}>
       {(onSignedOut) => <KitchenScreen onSignedOut={onSignedOut} />}
     </StaffGate>
   );

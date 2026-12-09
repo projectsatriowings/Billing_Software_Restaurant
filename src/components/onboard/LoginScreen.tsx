@@ -9,18 +9,23 @@ import { daysLeftText, dayText, Field, inputCls, ShopMark, SidePanel, useHost, t
 type View = "counter" | "kitchen";
 
 /**
- * Email + password sign-in for a registered restaurant.
- * On /login it picks Counter or Kitchen; inside the counter/kitchen gate (`inGate`) it just unlocks the screen.
+ * Sign-in for a registered restaurant, with two tabs:
+ *  - Counter: the owner's email + password;
+ *  - Kitchen: the Shop ID + the Kitchen PIN the owner makes on the counter (opens only the kitchen).
+ * Inside the counter / kitchen gate (`inGate`) it starts on that screen's tab.
  */
 export function LoginScreen({
   tenant,
   notice,
-  inGate = false,
+  area = "counter",
   onSignedIn,
 }: {
   tenant: TenantView | null;
   notice?: string | null;
+  /** shown inside the counter / kitchen gate (starts on that screen's tab) */
   inGate?: boolean;
+  /** which tab to start on (and, inside a gate, the only one) */
+  area?: View;
   onSignedIn: (r: { slug: string; view: View }) => void;
 }) {
   const host = useHost();
@@ -41,7 +46,7 @@ export function LoginScreen({
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [show, setShow] = useState(false);
-  const [view, setView] = useState<View>("counter");
+  const [view, setView] = useState<View>(area);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
@@ -84,7 +89,7 @@ export function LoginScreen({
             <em>back.</em>
           </>
         }
-        lead="Sign in with the email and password you made when you registered. The same login works on the counter PC and the kitchen screen. Guests don't need it — they order by scanning the table QR on their own phones."
+        lead="The owner signs in to the counter with the email and password made at registration. Kitchen staff sign in to the kitchen screen with the Shop ID and the Kitchen PIN the owner makes on the counter. Guests don't need either — they order by scanning the table QR on their own phones."
         card={
           trial && tenant.planExpiresAt
             ? { title: `Free trial · ${daysLeftText(tenant.trialDaysLeft!)}`, text: `Ends on ${dayText(tenant.planExpiresAt)}. Choose a plan any time from the trial button on the counter.` }
@@ -111,6 +116,34 @@ export function LoginScreen({
           )}
           {notice && !justRegistered && <p className="mt-5 rounded-[14px] bg-[#fdecea] px-3 py-2.5 text-center text-[12px] font-bold text-nonveg">{notice}</p>}
 
+          {/* always both tabs — also after signing out of one screen */}
+          <div className="mt-6 grid grid-cols-2 gap-1 rounded-full bg-surface p-1" role="tablist" aria-label="Sign in to">
+            {(
+              [
+                ["counter", "Counter", MonitorSmartphone],
+                ["kitchen", "Kitchen", ChefHat],
+              ] as const
+            ).map(([id, label, Icon]) => (
+              <button
+                key={id}
+                type="button"
+                role="tab"
+                aria-selected={view === id}
+                onClick={() => {
+                  setView(id);
+                  setError(null);
+                }}
+                className={`flex h-10 items-center justify-center gap-2 rounded-full text-[13px] font-extrabold transition-colors ${view === id ? "bg-white text-ink-text shadow-soft" : "text-muted hover:text-ink-text"}`}
+              >
+                <Icon className="size-[17px] text-leaf-600" />
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {view === "kitchen" ? (
+            <KitchenPinForm shopId={tenant?.slug ?? ""} onSignedIn={(slug) => onSignedIn({ slug, view: "kitchen" })} />
+          ) : (
           <form onSubmit={submit} className="mt-6">
             <Field label="Email">
               <input required type="email" autoComplete="email" autoFocus={!email} value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} />
@@ -154,29 +187,8 @@ export function LoginScreen({
               {busy ? <Loader2 className="size-5 animate-spin" /> : <>Sign in <ArrowRight className="size-[18px]" /></>}
             </button>
           </form>
-
-          {!inGate && (
-            <div className="mt-5 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Open after signing in">
-              {(
-                [
-                  ["counter", "Counter", MonitorSmartphone],
-                  ["kitchen", "Kitchen", ChefHat],
-                ] as const
-              ).map(([id, label, Icon]) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={view === id}
-                  onClick={() => setView(id)}
-                  className={`rounded-2xl p-2.5 text-center text-[11.5px] font-extrabold ring-2 transition-colors ${view === id ? "bg-leaf-50 ring-leaf-500" : "bg-surface ring-transparent hover:bg-leaf-50"}`}
-                >
-                  <Icon className="mx-auto mb-1 size-[18px] text-leaf-600" />
-                  {label}
-                </button>
-              ))}
-            </div>
           )}
+
           <div className="mt-4 text-center text-[12px] font-semibold text-muted">
             Not your restaurant?{" "}
             <Link href="/register" className="font-extrabold text-ink-text hover:underline">
@@ -186,5 +198,81 @@ export function LoginScreen({
         </motion.section>
       </main>
     </div>
+  );
+}
+
+/** Kitchen tab: Shop ID + Kitchen PIN → this device opens the kitchen screen only. */
+function KitchenPinForm({ shopId: start, onSignedIn }: { shopId: string; onSignedIn: (slug: string) => void }) {
+  const [shopId, setShopId] = useState(start);
+  const [pin, setPin] = useState("");
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/tenants/kitchen-login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ shopId, pin }),
+      });
+      const json = (await res.json().catch(() => null)) as { error?: string; slug?: string } | null;
+      if (!res.ok || !json?.slug) throw new Error(json?.error ?? "Couldn't sign in — try again");
+      onSignedIn(json.slug);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn't sign in");
+      setPin("");
+      setBusy(false);
+    }
+  };
+
+  return (
+    <form onSubmit={submit} className="mt-6">
+      <Field label="Shop ID">
+        <input
+          required
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          autoFocus={!shopId}
+          placeholder="e.g. taste-kitchen"
+          value={shopId}
+          onChange={(e) => setShopId(e.target.value.trim().toLowerCase())}
+          className={`${inputCls} font-mono`}
+        />
+      </Field>
+      <Field label="Kitchen PIN">
+        <span className="relative block">
+          <input
+            required
+            type={show ? "text" : "password"}
+            inputMode="numeric"
+            autoComplete="off"
+            autoFocus={Boolean(shopId)}
+            maxLength={6}
+            value={pin}
+            onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))}
+            className={`${inputCls} pr-11 font-mono tracking-[0.3em]`}
+          />
+          <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide PIN" : "Show PIN"} className="absolute right-3 top-[19px] text-muted hover:text-ink-text">
+            {show ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}
+          </button>
+        </span>
+      </Field>
+      <p className="-mt-1 mb-4 text-[12px] font-semibold leading-normal text-muted">
+        The owner makes the Kitchen PIN on the counter: <b className="text-ink-text">Kitchen setup → Kitchen login</b>. It opens only the kitchen screen.
+      </p>
+      {error && (
+        <p role="alert" className="mb-3 animate-[pop-in_.35s_backwards] rounded-[14px] bg-[#fdecea] px-3 py-2.5 text-[12px] font-bold text-nonveg">
+          {error}
+        </p>
+      )}
+      <button type="submit" disabled={busy || pin.length < 4 || !shopId} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[14.5px] font-extrabold text-white hover:bg-ink-soft hover:shadow-nav disabled:opacity-60">
+        {busy ? <Loader2 className="size-5 animate-spin" /> : <>Open kitchen <ArrowRight className="size-[18px]" /></>}
+      </button>
+    </form>
   );
 }

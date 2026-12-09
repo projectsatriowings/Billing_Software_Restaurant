@@ -132,10 +132,15 @@ export interface TenantView {
   planExpiresAt: number | null;
   trialDaysLeft: number | null;
   locked: boolean;
+  /** has the counter made a Kitchen PIN yet? */
+  kitchenPinSet?: boolean;
 }
 
 export interface StaffInfo {
+  /** signed in to the counter (owner's email + password, or the staff PIN) */
   staff: boolean;
+  /** signed in to the kitchen screen (Kitchen PIN, or the staff PIN) */
+  kitchen?: boolean;
   mode: "password" | "pin";
   tenant: TenantView | null;
   error?: string;

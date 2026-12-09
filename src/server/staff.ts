@@ -5,7 +5,8 @@
 //    still use the staff PIN.
 import { createHash } from "node:crypto";
 import { sessionToken, sessionValid } from "./auth";
-import { currentTenant } from "./db";
+import { currentTenant, state } from "./db";
+import type { KitchenLogin } from "./types";
 import { resolveTenant, type TenantRecord } from "./master";
 
 const DEFAULT_PIN = process.env.STAFF_PIN || "1234";
@@ -90,3 +91,38 @@ export function reissuedSessionCookie(req: Request, t: TenantRecord, newSlug: st
   const secs = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${secs}`;
 }
+
+/* ------------------------------------------------------------------ */
+/* Kitchen sign-in (Shop ID + Kitchen PIN)                              */
+/* ------------------------------------------------------------------ */
+//  Restaurants with a password login keep the two screens apart:
+//   - the owner's email + password (abc_staff) opens the counter only;
+//   - the Kitchen PIN the counter creates (abc_kitchen) opens the kitchen only.
+//  The demo store and PIN-only restaurants keep one staff PIN for both.
+
+const KITCHEN_COOKIE = "abc_kitchen";
+const KITCHEN_DAYS = 30;
+
+const kitchenSecret = (k: KitchenLogin) => `kitchen|${k.pinHash}|${k.epoch}`;
+
+const kitchenCookieValue = (req: Request) =>
+  (req.headers.get("cookie") ?? "")
+    .split(/;\s*/)
+    .find((c) => c.startsWith(`${KITCHEN_COOKIE}=`))
+    ?.slice(KITCHEN_COOKIE.length + 1);
+
+/** Is this device signed in to the kitchen? `login` = the restaurant's Kitchen PIN (defaults to the loaded store's). */
+export function isKitchenStaff(req: Request, t: Who = currentTenant(), login?: KitchenLogin | null): boolean {
+  if (!usesPassword(t)) return isStaff(req, t); // demo store / PIN-only: the one staff PIN
+  const k = login === undefined ? state().settings.kitchenLogin : login;
+  if (!k) return false;
+  return sessionValid(kitchenCookieValue(req), t.slug, kitchenSecret(k));
+}
+
+/** Session cookie after a Kitchen PIN sign-in (30 days — a wall screen stays signed in). */
+export function kitchenSessionCookie(slug: string, k: KitchenLogin) {
+  const ms = KITCHEN_DAYS * 86_400_000;
+  return `${KITCHEN_COOKIE}=${sessionToken(slug, kitchenSecret(k), Date.now() + ms)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${ms / 1000}`;
+}
+
+export const clearKitchenCookie = () => `${KITCHEN_COOKIE}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`;

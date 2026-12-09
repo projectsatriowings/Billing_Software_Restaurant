@@ -12,9 +12,9 @@ export function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
   const hit = pathname.match(TENANT_PATH);
 
-  // the desktop app opens /setup: a device that already belongs to a restaurant goes to its
-  // sign-in, a new one to registration
-  if (pathname === "/setup") {
+  // the bare website and the desktop app's /setup: a device that already belongs to a restaurant
+  // goes to its sign-in, a new one to registration (guests never come here — they use their table's QR link)
+  if (pathname === "/" || pathname === "/setup") {
     const slug = request.cookies.get("abc_tenant")?.value;
     return NextResponse.redirect(new URL(slug ? "/login" : "/register", request.url));
   }
@@ -63,5 +63,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/r/:slug*", "/api/:path*", "/setup"],
+  matcher: ["/", "/r/:slug*", "/api/:path*", "/setup"],
 };

@@ -144,6 +144,8 @@ export interface State {
     wifi: { ssid: string; password: string; show: boolean } | null;
     /** how the shop takes payments (null = test mode) */
     payments: PaymentSettings | null;
+    /** the kitchen screen's own sign-in (Shop ID + Kitchen PIN). Server-only: never sent to a browser. */
+    kitchenLogin: KitchenLogin | null;
   };
   /** the live menu (edited on the counter's Menu page) */
   menu: StoredCategory[];
@@ -152,3 +154,6 @@ export interface State {
   /** table games — only loaded for the games API */
   games: GamesState | null;
 }
+
+/** The Kitchen PIN, hashed. `epoch` changes to sign out every kitchen screen. */
+export type KitchenLogin = { pinHash: string; epoch: string; updatedAt: number };

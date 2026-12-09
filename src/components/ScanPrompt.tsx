@@ -2,16 +2,21 @@ import { QrCode, ScanLine } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
 
 /** Shown when a phone opens a table without scanning that table's QR code (or with an old one). */
-export function ScanPrompt({ old = false, name = RESTAURANT.name }: { old?: boolean; name?: string }) {
+export function ScanPrompt({ old = false, name = RESTAURANT.name, logo = null }: { old?: boolean; name?: string; logo?: string | null }) {
   return (
     <div className="min-h-dvh bg-backdrop">
       <main className="relative mx-auto flex min-h-dvh max-w-[440px] flex-col items-center overflow-hidden bg-page px-7 text-center">
         <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[300px] rounded-b-[50%] bg-gradient-to-b from-leaf-100 to-leaf-50" />
-        <svg className="relative mt-12 size-14 text-leaf-600" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-          <path d="M6 34h36" />
-          <path d="M10 34a14 14 0 0 1 28 0" />
-          <path d="M24 14v-4M21 10h6" />
-        </svg>
+        {logo ? (
+          // eslint-disable-next-line @next/next/no-img-element -- a data: URL the shop uploaded
+          <img src={logo} alt="" className="relative mt-12 size-16 rounded-[18px] bg-white object-contain p-1 shadow-soft" />
+        ) : (
+          <svg className="relative mt-12 size-14 text-leaf-600" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 34h36" />
+            <path d="M10 34a14 14 0 0 1 28 0" />
+            <path d="M24 14v-4M21 10h6" />
+          </svg>
+        )}
         <p className="relative mt-1 text-[13px] font-extrabold tracking-[0.2em]">{name.toUpperCase()}</p>
         <div className="relative mt-10 grid size-[150px] place-items-center rounded-[36px] bg-white shadow-lift">
           <QrCode className="size-20" strokeWidth={1.6} />

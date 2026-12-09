@@ -441,7 +441,7 @@ export function viewKitchen(now = Date.now()): KitchenView {
 /* Counter (cashier)                                                   */
 /* ------------------------------------------------------------------ */
 
-const SEEN_MS = 90_000;
+const SEEN_MS = 45_000;
 
 function roundStatus(r: StoredRound): CounterOrder["status"] {
   if (r.pickedAt) return "served";

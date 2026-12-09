@@ -32,7 +32,13 @@ export function proxy(request: NextRequest) {
     return res;
   }
 
-  if (pathname.startsWith("/api/") && !pathname.startsWith("/api/tenants/") && !pathname.startsWith("/api/admin/")) {
+  if (
+    pathname.startsWith("/api/") &&
+    !pathname.startsWith("/api/tenants/") &&
+    !pathname.startsWith("/api/admin/") &&
+    !pathname.startsWith("/api/webhooks/") &&
+    pathname !== "/api/plans"
+  ) {
     const reqHeaders = new Headers(request.headers);
     if (!reqHeaders.has("x-tenant-slug")) {
       const ref = request.headers.get("referer");

@@ -422,7 +422,7 @@ function DishTile({ d, i, active, soldOut, onPick, onSoldOut }: { d: Dish; i: nu
       className={`group rise lift flex cursor-pointer flex-col rounded-3xl bg-white p-2 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 ${active ? "ring-[3px] ring-ink" : "hover:ring-2 hover:ring-line"}`}
     >
       <div className={`relative aspect-[3/2] overflow-hidden rounded-[18px] bg-leaf-50 ${soldOut || d.hidden ? "grayscale-[.85]" : ""}`}>
-        <Image src={d.image} alt="" fill sizes="(min-width: 1536px) 240px, 220px" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]" />
+        <Image src={d.image} alt="" fill sizes="(min-width: 1536px) 240px, 220px" unoptimized={d.image.startsWith("/api/")} className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]" />
         {d.bestseller && <span className="absolute top-2 left-2 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#a56d0a]">★ Bestseller</span>}
         <span className="absolute top-2 right-2 grid size-[30px] place-items-center rounded-full bg-white text-ink/75 opacity-80 transition duration-300 group-hover:scale-110 group-hover:bg-ink group-hover:text-white group-hover:opacity-100">
           <Pencil className="size-3.5" />
@@ -566,7 +566,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
         <div className="relative mt-3 aspect-[16/6] overflow-hidden rounded-[20px] bg-leaf-50">
-          <Image src={d.image} alt={d.name ? `Photo of ${d.name}` : "Dish photo"} fill sizes="380px" className="object-cover" />
+          <Image src={d.image} alt={d.name ? `Photo of ${d.name}` : "Dish photo"} fill sizes="380px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
           {uploading && (
             <span className="absolute inset-0 grid place-items-center bg-white/60">
               <Loader2 className="size-6 animate-spin" />

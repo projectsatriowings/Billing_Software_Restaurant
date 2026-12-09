@@ -74,7 +74,7 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                     className="flex items-center gap-3 rounded-3xl bg-surface p-2 pr-3"
                   >
                     <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl" style={{ background: item.tint }}>
-                      <Image src={item.image} alt="" fill sizes="56px" className="object-cover" />
+                      <Image src={item.image} alt="" fill sizes="56px" unoptimized={item.image.startsWith("/api/")} className="object-cover" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-bold">{item.name}</span>

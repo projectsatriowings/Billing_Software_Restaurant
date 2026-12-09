@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { motion } from "motion/react";
 import { Check, Loader2, Lock, LogOut, ShieldCheck, X } from "lucide-react";
-import { addPeriod, PLAN_LIST, periodPrice, type BillingCycle, type PlanId } from "@/lib/plans";
+import { addPeriod, PLAN_LIST, type BillingCycle, type PlanId, type PlanInfo } from "@/lib/plans";
 import { dayText, daysLeftText, type TenantView } from "./kit";
 
 const FEATURES: Record<PlanId, string[]> = {
@@ -16,7 +16,8 @@ const FEATURES: Record<PlanId, string[]> = {
 const rupees = (n: number) => `₹${n.toLocaleString("en-IN")}`;
 
 interface RazorpayResponse {
-  razorpay_order_id: string;
+  razorpay_subscription_id?: string;
+  razorpay_order_id?: string;
   razorpay_payment_id: string;
   razorpay_signature: string;
 }
@@ -48,6 +49,7 @@ function loadCheckout() {
 export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: TenantView; onPaid: () => void; onSignOut: () => void; onClose?: () => void }) {
   const [cycle, setCycle] = useState<BillingCycle>(tenant.billingCycle ?? "yearly");
   const [plan, setPlan] = useState<PlanId>(tenant.plan ?? "starter");
+  const [plans, setPlans] = useState<PlanInfo[]>(PLAN_LIST);
   const [gateway, setGateway] = useState<{ ready: boolean; testMode: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,13 +62,20 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
       .then((r) => r.json())
       .then((d: { ready: boolean; testMode: boolean }) => alive && setGateway(d))
       .catch(() => alive && setGateway({ ready: false, testMode: false }));
+    fetch("/api/plans", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { plans?: PlanInfo[] } | null) => {
+        if (alive && d?.plans?.length) setPlans(d.plans);
+      })
+      .catch(() => {});
     return () => {
       alive = false;
     };
   }, []);
 
-  const price = periodPrice(plan, cycle);
-  const planName = PLAN_LIST.find((p) => p.id === plan)!.name;
+  const activePlan = plans.find((p) => p.id === plan) ?? plans[0] ?? PLAN_LIST[0];
+  const price = cycle === "yearly" ? activePlan.yearlyPrice : activePlan.monthlyPrice;
+  const planName = activePlan.name;
   const renews = dayText(addPeriod(new Date(today), cycle).getTime());
 
   const pay = async () => {
@@ -76,7 +85,8 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
       const res = await fetch("/api/tenants/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, cycle }) });
       const order = (await res.json().catch(() => null)) as {
         error?: string;
-        orderId: string;
+        subscriptionId?: string;
+        orderId?: string;
         amount: number;
         currency: string;
         keyId: string;
@@ -90,7 +100,7 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
         key: order.keyId,
         amount: order.amount,
         currency: order.currency,
-        order_id: order.orderId,
+        ...(order.subscriptionId ? { subscription_id: order.subscriptionId } : { order_id: order.orderId }),
         name: "Atriowings",
         description: order.description,
         prefill: order.prefill,
@@ -101,7 +111,12 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
             const v = await fetch("/api/tenants/subscribe/verify", {
               method: "POST",
               headers: { "content-type": "application/json" },
-              body: JSON.stringify({ orderId: r.razorpay_order_id, paymentId: r.razorpay_payment_id, signature: r.razorpay_signature }),
+              body: JSON.stringify({
+                subscriptionId: r.razorpay_subscription_id ?? order.subscriptionId,
+                orderId: r.razorpay_order_id ?? order.orderId,
+                paymentId: r.razorpay_payment_id,
+                signature: r.razorpay_signature,
+              }),
             });
             const j = (await v.json().catch(() => null)) as { error?: string; invoiceNo?: string } | null;
             if (!v.ok) throw new Error(j?.error ?? "Couldn't confirm the payment");
@@ -183,9 +198,11 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
         </div>
 
         <div className="grid w-full max-w-[1320px] gap-4 sm:grid-cols-2 xl:grid-cols-4" role="radiogroup" aria-label="Plan">
-          {PLAN_LIST.map((p, i) => {
+          {plans.map((p, i) => {
             const sel = p.id === plan;
             const dark = p.id === "pro";
+            const pPrice = cycle === "yearly" ? p.yearlyPrice : p.monthlyPrice;
+            const featureList = FEATURES[p.id] ?? (p.summary ? p.summary.split("·").map((s) => s.trim()).filter(Boolean) : ["Full restaurant access"]);
             return (
               <motion.button
                 key={p.id}
@@ -202,14 +219,14 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
                 <span className={`absolute right-5 top-5 size-[22px] rounded-full ${sel ? "border-[6px] border-leaf-500" : dark ? "border-2 border-white/25" : "border-2 border-line"}`} />
                 <h3 className="text-[18px] font-extrabold">{p.name}</h3>
                 <div className="text-[32px] font-extrabold tracking-[-1px]">
-                  {rupees(periodPrice(p.id, cycle))}
+                  {rupees(pPrice)}
                   <small className={`text-[13px] font-bold tracking-normal ${dark ? "text-white/60" : "text-muted"}`}> /{cycle === "yearly" ? "year" : "month"}</small>
                 </div>
                 <div className={`text-[12px] font-bold ${dark ? "text-white/60" : "text-muted"}`}>
                   {cycle === "yearly" ? `${rupees(Math.round(p.yearlyPrice / 12))} a month` : `${rupees(p.yearlyPrice)} if paid yearly`}
                 </div>
                 <ul className="mt-1 flex flex-col gap-2">
-                  {FEATURES[p.id].map((f) => (
+                  {featureList.map((f) => (
                     <li key={f} className="flex gap-2 text-[12.5px] font-semibold">
                       <Check className="size-4 flex-none text-leaf-500" strokeWidth={2.5} />
                       {f}
@@ -227,7 +244,7 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
               {planName} · {cycle} — {rupees(price)}
             </b>
             <small className="text-[12px] font-semibold text-muted">
-              Paid up to {renews} · invoice to {tenant.email}
+              Paid up to {renews} · Autopay {cycle} · invoice to {tenant.email}
             </small>
           </div>
           <div className="ml-auto flex gap-1.5">

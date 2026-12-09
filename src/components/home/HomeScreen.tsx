@@ -23,6 +23,20 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
   const [query, setQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // the bell on the menu page: tells the counter this table needs a waiter (same call as the Orders page)
+  const callWaiter = async () => {
+    try {
+      const res = await fetch(`/api/tables/${table}/requests`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "waiter" }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't call the waiter. Please try again");
+      setToast(`A waiter is on the way to Table ${table}`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Couldn't call the waiter. Please try again");
+    }
+  };
   const [note, setNote] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
   // the live menu: edits from the counter and dishes the kitchen switched off (checked every 15 s)
@@ -315,7 +329,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
         soldOut={soldOut}
         placing={placing}
       />
-      <BottomNav table={table} active="home" onCallWaiter={() => setToast(`A waiter is on the way to Table ${table}`)} />
+      <BottomNav table={table} active="home" onCallWaiter={callWaiter} />
     </div>
   );
 }

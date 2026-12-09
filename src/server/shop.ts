@@ -13,8 +13,8 @@ import {
   type PosDeviceSettings,
   type PosProvider,
 } from "@/lib/payments";
-import { RESTAURANT } from "@/lib/restaurant";
-import { state } from "./db";
+import { RESTAURANT, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
+import { currentTenant, state } from "./db";
 
 export interface WifiSettings {
   ssid: string;
@@ -52,9 +52,29 @@ export interface ShopSettingsView {
   shopName: string;
   wifi: WifiSettings;
   payments: PaymentSettings;
+  /** the shop details printed on bills (Counter → Shop settings) */
+  receipt: ShopReceiptSettings;
+  /** a registered restaurant (has its own login and web address), not the demo store */
+  registered: boolean;
 }
 
-export const viewShopSettings = (now = Date.now()): ShopSettingsView => ({ now, shopName: RESTAURANT.name, wifi: wifiSettings(), payments: paymentSettings() });
+/** The shop's name as guests should see it: its bill settings, else the registered name, else the demo store's. */
+export const shopName = () => state().settings.receipt?.name?.trim() || currentTenant()?.name || RESTAURANT.name;
+
+/** "/r/<slug>" for a registered restaurant (its guest links and QR codes), "" for the demo store. */
+export const tenantPrefix = () => {
+  const t = currentTenant();
+  return t ? `/r/${t.slug}` : "";
+};
+
+export const viewShopSettings = (now = Date.now()): ShopSettingsView => ({
+  now,
+  shopName: shopName(),
+  wifi: wifiSettings(),
+  payments: paymentSettings(),
+  receipt: { ...resolveReceiptSettings(state().settings.receipt), name: shopName() },
+  registered: Boolean(currentTenant()),
+});
 
 export function saveWifi(input: Partial<WifiSettings>) {
   const ssid = String(input.ssid ?? "").trim();

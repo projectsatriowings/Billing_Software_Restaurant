@@ -167,7 +167,7 @@ export function CategoryArc({ categories, selected, onSelect }: Props) {
               }`}
               style={{ width: "var(--size)", height: "var(--size)", background: c.tint }}
             >
-              <Image src={c.items[0].image} alt="" fill sizes="80px" className="object-cover" draggable={false} />
+              <Image src={c.items[0].image} alt="" fill sizes="80px" unoptimized={c.items[0].image.startsWith("/api/")} className="object-cover" draggable={false} />
             </span>
             <span
               className={`mt-1.5 rounded-full text-[11px] whitespace-nowrap transition-colors duration-300 ${

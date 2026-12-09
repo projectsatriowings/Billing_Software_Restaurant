@@ -26,7 +26,7 @@ import {
 import type { AdminOverview, AdminUsageView } from "@/lib/admin-types";
 import { PLANS } from "@/lib/plans";
 import { AddClientModal, RecordPaymentModal } from "./Dialogs";
-import { ClientDrawer, ClientsView } from "./ClientsView";
+import { ClientDetailView, ClientsView } from "./ClientsView";
 import { PaymentsView, PlansView, RenewalsView, SubscriptionsView } from "./MoneyViews";
 import { OverviewView } from "./OverviewView";
 import { ActivityView, DatabasesView, SettingsView } from "./SystemViews";
@@ -171,6 +171,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
     openPayment: (tenantId) => setPayFor(tenantId ?? null),
     openAdd: () => setAddOpen(true),
     refreshUsage: () => void loadUsage(true),
+    reload: onReload,
     patchClient: async (id, patch, msg) => {
       const r = await send("/api/admin/tenants", "PATCH", { id, ...patch });
       if (r.ok) setToast(msg);
@@ -407,18 +408,22 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           </div>
         </header>
 
-        {view === "overview" && <OverviewView api={api} />}
-        {view === "clients" && <ClientsView api={api} />}
-        {view === "subscriptions" && <SubscriptionsView api={api} />}
-        {view === "payments" && <PaymentsView api={api} />}
-        {view === "renewals" && <RenewalsView api={api} />}
-        {view === "plans" && <PlansView api={api} />}
-        {view === "databases" && <DatabasesView api={api} />}
-        {view === "activity" && <ActivityView api={api} />}
-        {view === "settings" && <SettingsView api={api} onSignOut={() => void fetch("/api/admin/auth", { method: "DELETE" }).then(onSignedOut)} onReload={onReload} />}
+        {client ? (
+          <ClientDetailView key={client.id} api={api} t={client} onBack={() => setClientId(null)} onDeleted={(next) => { setData(next); setClientId(null); }} />
+        ) : (
+          <>
+            {view === "overview" && <OverviewView api={api} />}
+            {view === "clients" && <ClientsView api={api} />}
+            {view === "subscriptions" && <SubscriptionsView api={api} />}
+            {view === "payments" && <PaymentsView api={api} />}
+            {view === "renewals" && <RenewalsView api={api} />}
+            {view === "plans" && <PlansView api={api} />}
+            {view === "databases" && <DatabasesView api={api} />}
+            {view === "activity" && <ActivityView api={api} />}
+            {view === "settings" && <SettingsView api={api} onSignOut={() => void fetch("/api/admin/auth", { method: "DELETE" }).then(onSignedOut)} onReload={onReload} />}
+          </>
+        )}
       </main>
-
-      <AnimatePresence>{client && <ClientDrawer key={client.id} api={api} t={client} onClose={() => setClientId(null)} onDeleted={(next) => { setData(next); setClientId(null); }} />}</AnimatePresence>
 
       {payFor !== undefined && (
         <RecordPaymentModal

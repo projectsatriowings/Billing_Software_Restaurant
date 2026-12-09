@@ -275,6 +275,7 @@ export interface ConsoleApi {
   openPayment: (tenantId?: string) => void;
   openAdd: () => void;
   refreshUsage: () => void;
+  reload: () => void;
   patchClient: (id: string, patch: Record<string, unknown>, msg: string) => Promise<boolean>;
   removePayment: (id: string) => Promise<void>;
   notify: (msg: string) => void;

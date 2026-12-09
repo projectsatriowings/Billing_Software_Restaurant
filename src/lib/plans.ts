@@ -1,6 +1,7 @@
 // SaaS subscription plans for restaurant clients. Shared by /admin, /register, and server APIs.
+// Default plans are seeded into the Master DB `plans` table and can be edited/created in /admin.
 
-export type PlanId = "starter" | "growth" | "pro" | "enterprise";
+export type PlanId = string;
 export type TenantStatus = "active" | "trial" | "suspended";
 export type BillingCycle = "monthly" | "yearly";
 
@@ -13,7 +14,7 @@ export interface PlanInfo {
   badgeCls: string;
 }
 
-export const PLANS: Record<PlanId, PlanInfo> = {
+export const PLANS: Record<string, PlanInfo> = {
   starter: {
     id: "starter",
     name: "Starter",
@@ -53,12 +54,22 @@ export const PLAN_LIST: PlanInfo[] = [PLANS.starter, PLANS.growth, PLANS.pro, PL
 /** Free trial length for new restaurants; the app asks for a plan after this. */
 export const TRIAL_DAYS = 7;
 
+/** Look up a plan from a live DB list (or fallback to built-in defaults). */
+export function planById(id: string, plans?: readonly PlanInfo[]): PlanInfo {
+  return plans?.find((p) => p.id === id) ?? PLANS[id] ?? PLANS.starter;
+}
+
 /** What one billing period of a plan costs. */
-export const periodPrice = (plan: PlanId, cycle: BillingCycle) => (cycle === "yearly" ? PLANS[plan].yearlyPrice : PLANS[plan].monthlyPrice);
+export const periodPrice = (plan: PlanId, cycle: BillingCycle, plans?: readonly PlanInfo[]) => {
+  const p = planById(plan, plans);
+  return cycle === "yearly" ? p.yearlyPrice : p.monthlyPrice;
+};
 
 /** The same plan's cost spread over one month (yearly plans count as a twelfth). */
-export const monthlyValue = (plan: PlanId, cycle: BillingCycle) =>
-  cycle === "yearly" ? Math.round(PLANS[plan].yearlyPrice / 12) : PLANS[plan].monthlyPrice;
+export const monthlyValue = (plan: PlanId, cycle: BillingCycle, plans?: readonly PlanInfo[]) => {
+  const p = planById(plan, plans);
+  return cycle === "yearly" ? Math.round(p.yearlyPrice / 12) : p.monthlyPrice;
+};
 
 /** Adds one billing period (a month or a year) to a date. */
 export function addPeriod(from: Date, cycle: BillingCycle): Date {
@@ -73,3 +84,33 @@ export const STATUS_META: Record<TenantStatus, { label: string; cls: string }> =
   trial: { label: "Trial", cls: "bg-butter text-ink" },
   suspended: { label: "Suspended", cls: "bg-[#fdecea] text-nonveg" },
 };
+
+export interface PlanLimits {
+  maxTables: number | null; // null = unlimited
+  features: {
+    menuAndKitchen: boolean;
+    counterAndPos: boolean;
+    takeaway: boolean;
+    tableGames: boolean;
+    reports: boolean;
+  };
+}
+
+export function planLimits(plan: PlanId): PlanLimits {
+  if (plan === "starter") {
+    return {
+      maxTables: 8,
+      features: { menuAndKitchen: true, counterAndPos: false, takeaway: false, tableGames: false, reports: false },
+    };
+  }
+  if (plan === "growth") {
+    return {
+      maxTables: 25,
+      features: { menuAndKitchen: true, counterAndPos: true, takeaway: true, tableGames: true, reports: false },
+    };
+  }
+  return {
+    maxTables: null,
+    features: { menuAndKitchen: true, counterAndPos: true, takeaway: true, tableGames: true, reports: true },
+  };
+}

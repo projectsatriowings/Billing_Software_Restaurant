@@ -74,11 +74,19 @@ export async function signedInTenant(req: Request): Promise<TenantRecord | null>
 
 /** After the web address changes: the same sign-in (same expiry) re-issued for the new address. */
 export function movedSessionCookie(req: Request, t: TenantRecord, newSlug: string): string | null {
+  return reissuedSessionCookie(req, t, newSlug, t.passwordHash);
+}
+
+/**
+ * The same sign-in (same expiry) re-issued after the web address and/or the password changed,
+ * so this device stays signed in. Other devices signed in with the old password are signed out.
+ */
+export function reissuedSessionCookie(req: Request, t: TenantRecord, newSlug: string, newHash: string | null): string | null {
   const value = cookieValue(req);
-  if (!usesPassword(t) || !value || !sessionValid(value, t.slug, t.passwordHash)) return null;
+  if (!usesPassword(t) || !newHash || !value || !sessionValid(value, t.slug, t.passwordHash)) return null;
   const expiresAt = Number(value.split(".")[0]);
   if (!Number.isFinite(expiresAt)) return null;
-  const token = sessionToken(newSlug, t.passwordHash, expiresAt);
+  const token = sessionToken(newSlug, newHash, expiresAt);
   const secs = Math.max(0, Math.floor((expiresAt - Date.now()) / 1000));
   return `${COOKIE}=${token}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${secs}`;
 }

@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { PLANS, TRIAL_DAYS, type BillingCycle, type PlanId, type TenantStatus } from "@/lib/plans";
+import { PLAN_LIST, PLANS, TRIAL_DAYS, type BillingCycle, type PlanId, type PlanInfo, type TenantStatus } from "@/lib/plans";
 import type { AdminTenant } from "@/lib/admin-types";
 import { checkPasswordRules, hashPassword } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
@@ -39,6 +39,8 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS notes text NOT NULL DEFAULT '';
 -- restaurant login (email = owner_email) and the kind of place
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS place_type text NOT NULL DEFAULT '';
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS razorpay_sub_id text;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS autopay boolean NOT NULL DEFAULT false;
 CREATE UNIQUE INDEX IF NOT EXISTS tenants_login_email ON tenants (lower(owner_email)) WHERE password_hash IS NOT NULL;
 
 -- subscription payments the restaurants make to the platform (one row = one invoice)
@@ -69,6 +71,22 @@ CREATE TABLE IF NOT EXISTS admin_events (
   message     text NOT NULL
 );
 CREATE INDEX IF NOT EXISTS admin_events_at ON admin_events (at DESC);
+
+-- SaaS pricing plans (editable & creatable from Super Admin → Plans & pricing)
+CREATE TABLE IF NOT EXISTS plans (
+  id                  text PRIMARY KEY CHECK (id ~ '^[a-z0-9-]{2,32}$'),
+  name                text NOT NULL CHECK (length(name) BETWEEN 1 AND 40),
+  monthly_price       integer NOT NULL CHECK (monthly_price >= 0),
+  yearly_price        integer NOT NULL CHECK (yearly_price >= 0),
+  summary             text NOT NULL DEFAULT '',
+  badge_cls           text NOT NULL DEFAULT 'bg-surface text-ink',
+  position            integer NOT NULL DEFAULT 0,
+  razorpay_monthly_id text,
+  razorpay_yearly_id  text,
+  created_at          timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS razorpay_monthly_id text;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS razorpay_yearly_id text;
 `;
 
 /** Free trial length for restaurants that sign up themselves. */
@@ -130,7 +148,7 @@ export interface TenantSummary {
 const g = globalThis as unknown as {
   __abcMasterPool?: pg.Pool;
   /** bump the name when MASTER_SCHEMA_SQL gains tables, so a running dev server sets them up too */
-  __abcMasterReadyV3?: Promise<void>;
+  __abcMasterReadyV5?: Promise<void>;
   __abcTenantPools?: Map<string, TenantRecord>;
 };
 
@@ -193,18 +211,143 @@ export function masterPool(): pg.Pool {
 }
 
 export function ensureMasterReady(): Promise<void> {
-  g.__abcMasterReadyV3 ??= (async () => {
+  g.__abcMasterReadyV5 ??= (async () => {
     const c = await withDbRetry(() => masterPool().connect());
     try {
       await c.query(MASTER_SCHEMA_SQL);
+      const count = await c.query<{ n: string }>(`SELECT count(*) AS n FROM plans`);
+      if (Number(count.rows[0]?.n ?? 0) === 0) {
+        for (let i = 0; i < PLAN_LIST.length; i++) {
+          const p = PLAN_LIST[i];
+          await c.query(
+            `INSERT INTO plans (id, name, monthly_price, yearly_price, summary, badge_cls, position)
+             VALUES ($1, $2, $3, $4, $5, $6, $7) ON CONFLICT (id) DO NOTHING`,
+            [p.id, p.name, p.monthlyPrice, p.yearlyPrice, p.summary, p.badgeCls, i],
+          );
+        }
+      }
     } finally {
       c.release();
     }
   })().catch((e) => {
-    g.__abcMasterReadyV3 = undefined;
+    g.__abcMasterReadyV5 = undefined;
     throw e;
   });
-  return g.__abcMasterReadyV3;
+  return g.__abcMasterReadyV5;
+}
+
+/* ------------------------------------------------------------------ */
+/* Plans & pricing (Master DB)                                         */
+/* ------------------------------------------------------------------ */
+
+export async function listPlans(): Promise<PlanInfo[]> {
+  await ensureMasterReady();
+  const res = await masterQuery<{
+    id: string;
+    name: string;
+    monthly_price: number;
+    yearly_price: number;
+    summary: string;
+    badge_cls: string;
+  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls FROM plans ORDER BY position ASC, created_at ASC`);
+  return res.rows.map((r) => ({
+    id: r.id,
+    name: r.name,
+    monthlyPrice: Number(r.monthly_price),
+    yearlyPrice: Number(r.yearly_price),
+    summary: r.summary,
+    badgeCls: r.badge_cls,
+  }));
+}
+
+export async function getPlan(id: string): Promise<PlanInfo | null> {
+  await ensureMasterReady();
+  const res = await masterQuery<{
+    id: string;
+    name: string;
+    monthly_price: number;
+    yearly_price: number;
+    summary: string;
+    badge_cls: string;
+  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls FROM plans WHERE id = $1`, [id]);
+  if (!res.rowCount) return null;
+  const r = res.rows[0];
+  return {
+    id: r.id,
+    name: r.name,
+    monthlyPrice: Number(r.monthly_price),
+    yearlyPrice: Number(r.yearly_price),
+    summary: r.summary,
+    badgeCls: r.badge_cls,
+  };
+}
+
+export async function savePlan(input: {
+  id?: string;
+  name: string;
+  monthlyPrice: number;
+  yearlyPrice: number;
+  summary?: string;
+  create?: boolean;
+}) {
+  await ensureMasterReady();
+  const name = String(input.name ?? "").trim();
+  const id = (input.id ? String(input.id) : name)
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 32);
+  const monthlyPrice = Math.round(Number(input.monthlyPrice));
+  const yearlyPrice = Math.round(Number(input.yearlyPrice));
+  const summary = String(input.summary ?? "").trim().slice(0, 200);
+
+  if (name.length < 1 || name.length > 40) throw new Error("Plan name should be 1–40 characters");
+  if (!/^[a-z0-9-]{2,32}$/.test(id)) throw new Error("Plan ID should be 2–32 lowercase letters, digits, or hyphens");
+  if (!Number.isFinite(monthlyPrice) || monthlyPrice < 0 || monthlyPrice > 1_000_000) throw new Error("Enter a valid monthly price");
+  if (!Number.isFinite(yearlyPrice) || yearlyPrice < 0 || yearlyPrice > 10_000_000) throw new Error("Enter a valid yearly price");
+
+  const existing = await getPlan(id);
+  if (input.create && existing) throw new Error(`Plan "${id}" already exists`);
+
+  if (existing) {
+    const resetMonthly = existing.monthlyPrice !== monthlyPrice;
+    const resetYearly = existing.yearlyPrice !== yearlyPrice;
+    await masterQuery(
+      `UPDATE plans
+       SET name = $2,
+           monthly_price = $3,
+           yearly_price = $4,
+           summary = $5,
+           razorpay_monthly_id = CASE WHEN $6 THEN NULL ELSE razorpay_monthly_id END,
+           razorpay_yearly_id  = CASE WHEN $7 THEN NULL ELSE razorpay_yearly_id END
+       WHERE id = $1`,
+      [id, name, monthlyPrice, yearlyPrice, summary, resetMonthly, resetYearly],
+    );
+    await logEvent("plan", `updated plan ${name} (₹${monthlyPrice}/mo, ₹${yearlyPrice}/yr)`, null);
+  } else {
+    const posRes = await masterQuery<{ m: number | null }>(`SELECT max(position) AS m FROM plans`);
+    const pos = Number(posRes.rows[0]?.m ?? -1) + 1;
+    await masterQuery(
+      `INSERT INTO plans (id, name, monthly_price, yearly_price, summary, badge_cls, position)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [id, name, monthlyPrice, yearlyPrice, summary, "bg-leaf-100 text-leaf-600", pos],
+    );
+    await logEvent("plan", `created new plan ${name} (₹${monthlyPrice}/mo, ₹${yearlyPrice}/yr)`, null);
+  }
+  return listPlans();
+}
+
+export async function deletePlan(id: string) {
+  await ensureMasterReady();
+  const inUse = await masterQuery<{ n: string }>(`SELECT count(*) AS n FROM tenants WHERE plan = $1`, [id]);
+  if (Number(inUse.rows[0]?.n ?? 0) > 0) {
+    throw new Error("Move clients off this plan before deleting it");
+  }
+  const res = await masterQuery<{ name: string }>(`DELETE FROM plans WHERE id = $1 RETURNING name`, [id]);
+  if (!res.rowCount) throw new Error("Plan not found");
+  await logEvent("plan", `deleted plan ${res.rows[0].name}`, null);
+  return listPlans();
 }
 
 export async function resolveTenant(slug: string): Promise<TenantRecord> {
@@ -384,7 +527,7 @@ export async function registerTenant(
   const ownerName = (input.ownerName ?? "").trim().slice(0, 60);
   const ownerEmail = (input.ownerEmail ?? "").trim().slice(0, 100);
   const staffPin = (input.staffPin ?? "1234").trim();
-  const plan: PlanId = input.plan && input.plan in PLANS ? input.plan : "starter";
+  const plan: PlanId = input.plan?.trim().toLowerCase() || "starter";
   const status: TenantStatus = input.status === "trial" || input.status === "suspended" ? input.status : "active";
   const billingCycle: BillingCycle = input.billingCycle === "yearly" ? "yearly" : "monthly";
   const notes = (input.notes ?? "").trim().slice(0, 500);
@@ -469,9 +612,12 @@ export async function listTenants(): Promise<AdminTenant[]> {
     has_login: boolean;
     last_paid_at: Date | null;
     total_paid: string | null;
+    autopay: boolean;
+    razorpay_sub_id: string | null;
   }>(
     `SELECT t.id, t.slug, t.name, t.owner_name, t.owner_email, t.staff_pin, t.plan, t.status, t.billing_cycle,
-            t.plan_expires_at, t.notes, t.neon_db_name, t.created_at, (t.password_hash IS NOT NULL) AS has_login, p.last_paid_at, p.total_paid
+            t.plan_expires_at, t.notes, t.neon_db_name, t.created_at, (t.password_hash IS NOT NULL) AS has_login,
+            t.autopay, t.razorpay_sub_id, p.last_paid_at, p.total_paid
      FROM tenants t
      LEFT JOIN (SELECT tenant_id, max(paid_at) AS last_paid_at, sum(amount) AS total_paid FROM tenant_payments GROUP BY tenant_id) p
        ON p.tenant_id = t.id
@@ -484,7 +630,7 @@ export async function listTenants(): Promise<AdminTenant[]> {
     ownerName: r.owner_name,
     ownerEmail: r.owner_email,
     staffPin: r.staff_pin,
-    plan: r.plan in PLANS ? r.plan : "starter",
+    plan: r.plan,
     status: r.status === "trial" || r.status === "suspended" ? r.status : "active",
     billingCycle: r.billing_cycle === "yearly" ? "yearly" : "monthly",
     planExpiresAt: r.plan_expires_at ? r.plan_expires_at.toISOString() : null,
@@ -494,6 +640,8 @@ export async function listTenants(): Promise<AdminTenant[]> {
     hasLogin: r.has_login,
     lastPaidAt: r.last_paid_at ? r.last_paid_at.toISOString() : null,
     totalPaid: Number(r.total_paid ?? 0),
+    autopay: Boolean(r.autopay),
+    razorpaySubId: r.razorpay_sub_id,
   }));
 }
 
@@ -539,7 +687,7 @@ export async function updateTenant(
   const ownerName = patch.ownerName !== undefined ? patch.ownerName.trim().slice(0, 60) : prev.owner_name;
   const ownerEmail = patch.ownerEmail !== undefined ? patch.ownerEmail.trim().slice(0, 100) : prev.owner_email;
   const staffPin = patch.staffPin !== undefined ? patch.staffPin.trim() : prev.staff_pin;
-  const plan: PlanId = patch.plan && patch.plan in PLANS ? patch.plan : prev.plan;
+  const plan: PlanId = patch.plan ? patch.plan.trim().toLowerCase() : prev.plan;
   let status: TenantStatus =
     patch.status === "active" || patch.status === "trial" || patch.status === "suspended" ? patch.status : prev.status;
   const billingCycle: BillingCycle =
@@ -592,7 +740,10 @@ export async function updateTenant(
   const who = { id, name };
   if (extend) await logEvent("trial", `trial extended by ${extend} day${extend === 1 ? "" : "s"}`, who);
   else if (status !== prev.status) await logEvent("status", STATUS_WORD[status], who);
-  if (plan !== prev.plan) await logEvent("plan", `plan changed ${PLANS[prev.plan]?.name ?? prev.plan} → ${PLANS[plan].name}`, who);
+  if (plan !== prev.plan) {
+    const [pPrev, pNext] = await Promise.all([getPlan(prev.plan), getPlan(plan)]);
+    await logEvent("plan", `plan changed ${pPrev?.name ?? prev.plan} → ${pNext?.name ?? plan}`, who);
+  }
   if (billingCycle !== prev.billing_cycle) await logEvent("plan", `billing changed to ${billingCycle}`, who);
   if (staffPin !== prev.staff_pin) await logEvent("edit", "staff PIN changed", who);
   if (newHash) await logEvent("edit", "login password reset by admin", who);
@@ -645,6 +796,49 @@ export async function syncTenantName(id: string, slug: string, name: string) {
   const clean = name.trim().slice(0, 80);
   if (clean.length < 2) return;
   await masterQuery(`UPDATE tenants SET name = $2 WHERE id = $1 AND name <> $2`, [id, clean]);
+  evictTenantCache(slug);
+}
+
+/** The login and owner details a restaurant can change itself (Counter → Shop settings). */
+export interface TenantAccount {
+  ownerName: string;
+  email: string;
+  placeType: string;
+}
+
+export async function tenantAccount(id: string): Promise<TenantAccount> {
+  const r = await masterQuery<{ owner_name: string; owner_email: string; place_type: string }>(
+    `SELECT owner_name, owner_email, place_type FROM tenants WHERE id = $1`,
+    [id],
+  );
+  if (!r.rowCount) throw new Error("Restaurant not found");
+  const row = r.rows[0];
+  return { ownerName: row.owner_name, email: row.owner_email, placeType: row.place_type || "Restaurant" };
+}
+
+/** Saves the owner's name, login email, kind of place and/or a new password hash (already checked). */
+export async function updateTenantAccount(
+  id: string,
+  slug: string,
+  change: { ownerName?: string; email?: string; placeType?: string; passwordHash?: string },
+) {
+  const sets: string[] = [];
+  const values: unknown[] = [id];
+  const add = (col: string, v: unknown) => {
+    values.push(v);
+    sets.push(`${col} = $${values.length}`);
+  };
+  if (change.ownerName !== undefined) add("owner_name", change.ownerName);
+  if (change.email !== undefined) add("owner_email", change.email);
+  if (change.placeType !== undefined) add("place_type", change.placeType);
+  if (change.passwordHash !== undefined) add("password_hash", change.passwordHash);
+  if (!sets.length) return;
+  try {
+    await masterQuery(`UPDATE tenants SET ${sets.join(", ")} WHERE id = $1`, values);
+  } catch (e) {
+    if (/tenants_login_email/.test(e instanceof Error ? e.message : "")) throw new Error("That email already signs in to another restaurant");
+    throw e;
+  }
   evictTenantCache(slug);
 }
 

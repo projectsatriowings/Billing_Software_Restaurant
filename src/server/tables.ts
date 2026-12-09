@@ -8,9 +8,10 @@
 import { networkInterfaces } from "node:os";
 import type { FloorStatus } from "@/lib/api-types";
 import { MAX_ROOMS, freeSpot, layoutProblem, roundPos, snap, type FloorRoom, type PlacedTable } from "@/lib/layout";
-import { RESTAURANT } from "@/lib/restaurant";
-import { guestWifi } from "./shop";
+import { planLimits } from "@/lib/plans";
+import { guestWifi, shopName, tenantPrefix } from "./shop";
 import { dayKey } from "./clock";
+import { currentTenant } from "./db";
 import { bad, parseTable } from "./http";
 import { isStaffToken } from "./staff";
 import { getTable, newCode, newTableConfig, placedTables, save, state, tableConfigs, viewCounter } from "./store";
@@ -153,17 +154,20 @@ export function viewTables(req: Request, now = Date.now()): TablesView {
   const url = saved ?? originOf(req);
   const status = new Map(viewCounter(now).tables.map((t) => [t.table, t.status]));
   const day = today();
+  // a registered restaurant's QR codes carry its address (/r/<slug>), so a guest's phone opens
+  // that restaurant's menu — not the demo store's
+  const prefix = tenantPrefix();
   return {
     now,
     base: { url, kind: addressKind(url), fromSettings: Boolean(saved) },
     suggestions: lanAddresses(req).filter((s) => s !== url),
     wifi: guestWifi() ?? { ssid: "", password: "" },
-    restaurant: RESTAURANT.name,
+    restaurant: shopName(),
     tables: tableConfigs().map((c) => ({
       table: c.table,
       seats: c.seats,
       code: c.code,
-      url: `${url}/t/${c.table}-${c.code}`,
+      url: `${url}${prefix}/t/${c.table}-${c.code}`,
       codeAt: c.codeAt,
       printedAt: c.printedAt,
       scansToday: c.scans.day === day ? c.scans.count : 0,
@@ -188,6 +192,15 @@ function findSpotFor(c: { table: number; seats: number; room: string; turn: 0 | 
   return freeSpot(others, c.seats, c.turn);
 }
 
+function assertTableLimit(nextCount: number) {
+  const t = currentTenant();
+  if (!t) return;
+  const { maxTables } = planLimits(t.plan);
+  if (maxTables !== null && nextCount > maxTables) {
+    throw new Error(`Your ${t.plan} plan allows up to ${maxTables} tables — upgrade your plan to add more`);
+  }
+}
+
 export function tablesAction(action: string, input: { table?: number; seats?: number; tables?: number[]; url?: string | null }) {
   const s = state();
   const c = input.table !== undefined ? config(input.table) : undefined;
@@ -197,6 +210,7 @@ export function tablesAction(action: string, input: { table?: number; seats?: nu
       if (!Number.isInteger(table) || table < 1 || table > 999) throw new Error("Table number must be 1–999");
       if (config(table)) throw new Error(`Table ${table} already exists`);
       if (!seatsOk(input.seats)) throw new Error("Seats must be 1–40");
+      assertTableLimit(s.tableConfig.length + 1);
       pinPlaces();
       const added = newTableConfig(table, input.seats!);
       Object.assign(added, findSpotFor(added));
@@ -313,6 +327,7 @@ export function saveLayout(input: LayoutInput) {
     .map((p) => ({ ...p, room: roomIds.has(p.room) ? p.room : rooms[0].id }));
   const problem = layoutProblem([...tables, ...untouched]);
   if (problem) throw new Error(problem);
+  if (added.size > 0) assertTableLimit(tables.length + untouched.length);
 
   s.tableConfig = s.tableConfig.filter((c) => listed.has(c.table) || !removed.has(c.table));
   for (const t of [...tables, ...untouched]) {

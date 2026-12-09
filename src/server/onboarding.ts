@@ -8,7 +8,9 @@ import { ensureMasterReady, masterQuery, registerTenant, type TenantRecord } fro
 import { savePayments } from "./shop";
 import { newTableConfig } from "./store";
 
-export const PLACE_TYPES = ["Restaurant", "Cafe", "Bakery & sweets", "Fast food / Quick service", "Bar & lounge", "Cloud kitchen", "Food court stall", "Other"] as const;
+import { PLACE_TYPES } from "@/lib/place-types";
+
+export { PLACE_TYPES };
 
 export interface RegistrationInput {
   shop: {

@@ -117,7 +117,7 @@ export function FocusPanel({ t, room, shop, payments, menu, now, onPay, onCleane
             {t.dishes.map((d, i) => (
               <div key={d.id} style={{ "--i": i } as React.CSSProperties} className="rise flex items-center gap-2.5 border-b border-dashed border-line py-1">
                 <span className="relative size-9 shrink-0 overflow-hidden rounded-xl bg-surface">
-                  <Image src={d.image} alt="" fill sizes="36px" className="object-cover" />
+                  <Image src={d.image} alt="" fill sizes="36px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
                 </span>
                 <div className="min-w-0">
                   <b className="block truncate text-[13px] font-extrabold">{d.name}</b>

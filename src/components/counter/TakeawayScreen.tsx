@@ -251,7 +251,7 @@ export function TakeawayScreen() {
                 lines.map(({ d, qty }) => (
                   <div key={d.id} className="flex animate-[pop-in_.3s_backwards] items-center gap-2.5 border-b border-dashed border-line py-2">
                     <span className="relative size-11 shrink-0 overflow-hidden rounded-xl" style={{ background: d.tint }}>
-                      <Image src={d.image} alt="" fill sizes="44px" className="object-cover" />
+                      <Image src={d.image} alt="" fill sizes="44px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <b className="block truncate text-[13.5px] font-extrabold">{d.name}</b>
@@ -406,7 +406,7 @@ function DishTile({ d, i, qty, out, onAdd }: { d: MenuDish; i: number; qty: numb
       className={`group rise flex flex-col overflow-hidden rounded-[20px] bg-white p-2 text-left shadow-soft transition-shadow enabled:hover:shadow-lift disabled:cursor-not-allowed ${qty ? "ring-2 ring-leaf-500" : ""}`}
     >
       <span className="relative block aspect-[4/3] overflow-hidden rounded-[14px]" style={{ background: d.tint }}>
-        <Image src={d.image} alt="" fill sizes="(min-width: 1280px) 220px, 280px" className={`object-cover transition-transform duration-500 ${out ? "grayscale" : "group-hover:scale-105"}`} />
+        <Image src={d.image} alt="" fill sizes="(min-width: 1280px) 220px, 280px" unoptimized={d.image.startsWith("/api/")} className={`object-cover transition-transform duration-500 ${out ? "grayscale" : "group-hover:scale-105"}`} />
         {qty > 0 && (
           <span className="absolute top-2 right-2 grid h-7 min-w-7 animate-[pop-in_.25s_backwards] place-items-center rounded-full bg-ink px-2 text-[12.5px] font-extrabold text-white">{qty}</span>
         )}

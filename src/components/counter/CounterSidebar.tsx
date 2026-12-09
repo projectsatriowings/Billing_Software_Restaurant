@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, Store, UtensilsCrossed, Wallet } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
 import { fetchStaff } from "@/components/onboard/kit";
 
@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { href: "/counter/kitchen", label: "Kitchen setup", icon: ChefHat },
   { href: "/counter/reports", label: "Reports", icon: BarChart3 },
   { href: "/counter/settings", label: "Payments & Wi-Fi", icon: Wallet },
+  { href: "/counter/shop", label: "Shop settings", icon: Store },
 ];
 
 /**
@@ -63,7 +64,8 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
 
       <nav className="no-scrollbar flex flex-row gap-1 overflow-x-auto text-[13px] font-semibold md:flex-col md:gap-1.5 md:text-[14px]">
         {NAV.map(({ href, label, icon: Icon }, i) => {
-          const active = path === href;
+          // a restaurant's own address (/r/<name>/counter/…) is the same page
+          const active = path.replace(/^\/r\/[^/]+/, "") === href;
           return (
             <motion.div key={href} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.08 + i * 0.05, duration: 0.4 }}>
               <Link

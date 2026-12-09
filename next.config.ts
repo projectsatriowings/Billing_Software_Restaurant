@@ -13,6 +13,12 @@ const nextConfig: NextConfig = {
   // (e.g. http://192.168.1.20:3000/table/5) so you can test games between real phones.
   allowedDevOrigins: ["127.0.0.1", "192.168.*.*", "10.*.*.*"],
   partialPrefetching: true,
+  experimental: {
+    // Keep pages the guest already opened on the phone for 5 minutes, so going back to the menu
+    // shows it at once instead of an empty background while the server answers. Every screen
+    // still refreshes its own live data (menu, orders, bill) as soon as it opens.
+    staleTimes: { dynamic: 300 },
+  },
   images: {
     remotePatterns: [
       { protocol: "https", hostname: "images.unsplash.com", pathname: "/photo-*", search: UNSPLASH_PARAMS },

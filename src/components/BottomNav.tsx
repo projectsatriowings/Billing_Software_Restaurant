@@ -53,7 +53,9 @@ export function BottomNav({ table, active, onCallWaiter }: Props) {
           }
           const href = id === "orders" ? `/table/${table}/orders` : id === "play" ? `/table/${table}/play` : `/table/${table}`;
           return (
-            <Link key={id} href={href} aria-current={on ? "page" : undefined} className={className}>
+            // Orders and Play are loaded before the tap, so they open at once (the menu page is kept
+            // from the guest's first visit; see staleTimes in next.config)
+            <Link key={id} href={href} prefetch={id === "home" ? undefined : true} aria-current={on ? "page" : undefined} className={className}>
               {content}
             </Link>
           );

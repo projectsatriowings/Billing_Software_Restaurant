@@ -1,33 +1,32 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { motion } from "motion/react";
 import {
+  ArrowLeft,
   Ban,
+  Check,
   ChefHat,
   ChevronRight,
   Copy,
   CreditCard,
   Database,
   ExternalLink,
+  KeyRound,
   Loader2,
+  Lock,
   Mail,
   Play,
   Plus,
   Receipt,
   Save,
   Sparkles,
-  KeyRound,
   Store,
   Trash2,
-  X,
 } from "lucide-react";
 import type { AdminOverview, AdminTenant } from "@/lib/admin-types";
-import { monthlyValue, PLAN_LIST, PLANS, periodPrice, type BillingCycle, type PlanId } from "@/lib/plans";
+import { monthlyValue, planById, planLimits, PLAN_LIST, type BillingCycle } from "@/lib/plans";
 import { METHOD_LABEL } from "./Dialogs";
 import {
-  ago,
-  amountDue,
   Avatar,
   Card,
   CardTitle,
@@ -44,7 +43,6 @@ import {
   Pill,
   PILL,
   reminderMailto,
-  Spark,
   type ConsoleApi,
 } from "./kit";
 import { EventRow } from "./OverviewView";
@@ -128,7 +126,7 @@ export function ClientsView({ api }: { api: ConsoleApi }) {
                 <th className="px-2.5 pb-2">Plan</th>
                 <th className="px-2.5 pb-2">Status</th>
                 <th className="px-2.5 pb-2">Billing</th>
-                <th className="px-2.5 pb-2">Orders · 7d</th>
+                <th className="px-2.5 pb-2">Tables created</th>
                 <th className="px-2.5 pb-2">Paid so far</th>
                 <th className="px-2.5 pb-2">Joined</th>
                 <th className="px-2.5 pb-2" />
@@ -138,6 +136,10 @@ export function ClientsView({ api }: { api: ConsoleApi }) {
               {rows.map((t) => {
                 const d = dueInfo(t, api.now);
                 const u = api.usage?.usage[t.id];
+                const plans = api.data.plans?.length ? api.data.plans : PLAN_LIST;
+                const p = planById(t.plan, plans);
+                const price = t.billingCycle === "yearly" ? p.yearlyPrice : p.monthlyPrice;
+                const maxTables = planLimits(t.plan).maxTables;
                 return (
                   <tr key={t.id} onClick={() => api.openClient(t.id)} className="cursor-pointer border-b border-dashed border-line text-[12.5px] font-semibold last:border-0 hover:bg-surface/60">
                     <td className="px-2.5 py-2.5">
@@ -154,9 +156,9 @@ export function ClientsView({ api }: { api: ConsoleApi }) {
                       <small className="text-[11px] text-muted">{t.ownerEmail}</small>
                     </td>
                     <td className="px-2.5 py-2.5">
-                      <b className="font-extrabold">{PLANS[t.plan].name}</b>
+                      <b className="font-extrabold">{p.name}</b>
                       <small className="block text-[11px] text-muted">
-                        {inr(periodPrice(t.plan, t.billingCycle))}/{t.billingCycle === "yearly" ? "yr" : "mo"}
+                        {inr(price)}/{t.billingCycle === "yearly" ? "yr" : "mo"}
                       </small>
                     </td>
                     <td className="px-2.5 py-2.5">{statusPill(t)}</td>
@@ -165,15 +167,17 @@ export function ClientsView({ api }: { api: ConsoleApi }) {
                     </td>
                     <td className="px-2.5 py-2.5">
                       {u?.ok ? (
-                        <span className="flex items-center gap-2">
-                          <Spark data={u.orders7d} w={70} />
-                          <b className="font-extrabold">{u.orders7d.reduce((a, b) => a + b, 0)}</b>
+                        <span className="font-extrabold">
+                          {u.tables} {maxTables ? <span className="font-semibold text-muted">/ {maxTables}</span> : <span className="font-semibold text-muted">· unlimited</span>}
                         </span>
                       ) : (
                         <span className="text-muted">{u ? "—" : "…"}</span>
                       )}
                     </td>
-                    <td className="px-2.5 py-2.5 font-extrabold">{inr(t.totalPaid)}</td>
+                    <td className="px-2.5 py-2.5 font-extrabold">
+                      {inr(t.totalPaid)}
+                      {t.autopay && <span className="ml-1.5 rounded-full bg-leaf-100 px-2 py-0.5 text-[10px] font-extrabold text-leaf-600">Autopay</span>}
+                    </td>
                     <td className="px-2.5 py-2.5 text-muted">{fmtDate(t.createdAt)}</td>
                     <td className="px-2.5 py-2.5 text-right">
                       <ChevronRight className="ml-auto size-4 text-muted" />
@@ -190,12 +194,15 @@ export function ClientsView({ api }: { api: ConsoleApi }) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Client drawer                                                        */
+/* Client detail page (full separate view when clicking a client)       */
 /* ------------------------------------------------------------------ */
 
-export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; t: AdminTenant; onClose: () => void; onDeleted: (next: AdminOverview) => void }) {
+export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleApi; t: AdminTenant; onBack: () => void; onDeleted: (next: AdminOverview) => void }) {
   const d = dueInfo(t, api.now);
   const u = api.usage?.usage[t.id];
+  const plans = api.data.plans?.length ? api.data.plans : PLAN_LIST;
+  const activePlan = planById(t.plan, plans);
+  const limits = planLimits(t.plan);
   const payments = api.data.payments.filter((p) => p.tenantId === t.id);
   const events = api.data.events.filter((e) => e.tenantId === t.id).slice(0, 12);
   const [busy, setBusy] = useState<string | null>(null);
@@ -207,7 +214,6 @@ export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; 
   const [notes, setNotes] = useState(t.notes);
   const [newPassword, setNewPassword] = useState("");
   const [paidTill, setPaidTill] = useState(localDay(t.planExpiresAt));
-  // a payment / trial extension moved the date: show the new one
   const [seenExp, setSeenExp] = useState(t.planExpiresAt);
   if (seenExp !== t.planExpiresAt) {
     setSeenExp(t.planExpiresAt);
@@ -229,245 +235,249 @@ export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; 
   };
 
   const origin = typeof window === "undefined" ? "" : window.location.origin;
+  const tablePct = limits.maxTables && u?.ok ? Math.min(100, Math.round((u.tables / limits.maxTables) * 100)) : 0;
+  const featureRows = [
+    { label: "QR Menu, Orders & Kitchen", on: limits.features.menuAndKitchen, req: "Starter+" },
+    { label: "Counter POS & Takeaway", on: limits.features.counterAndPos && limits.features.takeaway, req: "Growth+" },
+    { label: "Table Games (XO & Four)", on: limits.features.tableGames, req: "Growth+" },
+    { label: "Sales Reports & Analytics", on: limits.features.reports, req: "Pro+" },
+  ];
 
   return (
-    <>
-      <motion.div className="fixed inset-0 z-50 bg-ink/35" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose} />
-      <motion.aside
-        role="dialog"
-        aria-label={`${t.name} details`}
-        initial={{ x: 40, opacity: 0 }}
-        animate={{ x: 0, opacity: 1 }}
-        exit={{ x: 40, opacity: 0 }}
-        transition={{ type: "spring", stiffness: 380, damping: 34 }}
-        className="fixed top-0 right-0 z-50 flex h-dvh w-full max-w-[560px] flex-col bg-backdrop shadow-nav"
-      >
-        <div className="flex items-start gap-3 bg-white px-5 pt-5 pb-4">
-          <Avatar name={t.name} size={48} />
-          <div className="min-w-0 flex-1">
+    <div className="space-y-4">
+      <Card className="flex flex-wrap items-center gap-3 p-4 sm:p-5">
+        <button type="button" onClick={onBack} className="flex h-10 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-extrabold hover:bg-line">
+          <ArrowLeft className="size-4" /> Back to clients
+        </button>
+        <Avatar name={t.name} size={46} />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
             <h2 className="truncate text-[20px] font-extrabold tracking-tight">{t.name}</h2>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">
-              <button type="button" onClick={() => copy(`${origin}/r/${t.slug}`, "Link")} className="flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 font-mono text-[11.5px] font-bold hover:bg-line">
-                /r/{t.slug} <Copy className="size-3" />
-              </button>
-              {statusPill(t)}
-              <Pill cls={d.cls}>{d.label}</Pill>
-            </div>
+            <button type="button" onClick={() => copy(`${origin}/r/${t.slug}`, "Link")} className="flex items-center gap-1 rounded-full bg-surface px-2.5 py-0.5 font-mono text-[11.5px] font-bold hover:bg-line">
+              /r/{t.slug} <Copy className="size-3" />
+            </button>
+            {statusPill(t)}
+            <Pill cls={d.cls}>{d.label}</Pill>
+            {t.autopay && <Pill cls={PILL.green}>Autopay active</Pill>}
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-9 shrink-0 place-items-center rounded-full bg-surface hover:bg-line">
-            <X className="size-4" />
-          </button>
+          <p className="mt-0.5 text-[12px] font-semibold text-muted">
+            Owner: {t.ownerName || "—"} {t.ownerEmail ? `· ${t.ownerEmail}` : ""} · Joined {fmtDate(t.createdAt)}
+          </p>
         </div>
+        <div className="flex flex-wrap gap-2">
+          {[
+            { href: `/r/${t.slug}/counter`, label: "Counter", icon: <CreditCard className="size-4" /> },
+            { href: `/r/${t.slug}/kitchen`, label: "Kitchen", icon: <ChefHat className="size-4" /> },
+            { href: `/r/${t.slug}/table/1`, label: "Menu · T1", icon: <Store className="size-4" /> },
+          ].map((l) => (
+            <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-extrabold hover:bg-leaf-50">
+              {l.icon} {l.label} <ExternalLink className="size-3 text-muted" />
+            </a>
+          ))}
+        </div>
+      </Card>
 
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
-          {/* quick links */}
-          <div className="grid grid-cols-3 gap-2">
-            {[
-              { href: `/r/${t.slug}/counter`, label: "Counter", icon: <CreditCard className="size-4" /> },
-              { href: `/r/${t.slug}/kitchen`, label: "Kitchen", icon: <ChefHat className="size-4" /> },
-              { href: `/r/${t.slug}/table/1`, label: "Menu · T1", icon: <Store className="size-4" /> },
-            ].map((l) => (
-              <a key={l.href} href={l.href} target="_blank" rel="noreferrer" className="flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white text-[12.5px] font-extrabold shadow-soft hover:bg-leaf-50">
-                {l.icon} {l.label} <ExternalLink className="size-3 text-muted" />
-              </a>
-            ))}
-          </div>
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card className="p-5">
+          <CardTitle title="Plan limits & feature access" sub={`${activePlan.name} plan`}>
+            <button type="button" onClick={api.refreshUsage} className="text-[12px] font-extrabold text-leaf-600 hover:underline">
+              {api.usageLoading ? "Checking…" : "Refresh DB"}
+            </button>
+          </CardTitle>
 
-          {/* subscription */}
-          <Card className="p-4">
-            <CardTitle title="Subscription" sub={`${inr(amountDue(t))} / ${t.billingCycle === "yearly" ? "year" : "month"}`} />
-            <div className="mt-3 grid grid-cols-2 gap-2.5">
-              <Field label="Plan">
-                <select
-                  disabled={busy !== null}
-                  value={t.plan}
-                  onChange={(e) => void run("plan", { plan: e.target.value }, `${t.name} moved to ${PLANS[e.target.value as PlanId].name}`)}
-                  className={field}
-                >
-                  {PLAN_LIST.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} · {inr(p.monthlyPrice)}/mo
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <Field label="Billing cycle">
-                <select
-                  disabled={busy !== null}
-                  value={t.billingCycle}
-                  onChange={(e) => void run("cycle", { billingCycle: e.target.value as BillingCycle }, `${t.name} now billed ${e.target.value}`)}
-                  className={field}
-                >
-                  <option value="monthly">Monthly · {inr(PLANS[t.plan].monthlyPrice)}</option>
-                  <option value="yearly">Yearly · {inr(PLANS[t.plan].yearlyPrice)}</option>
-                </select>
-              </Field>
-              <Field label={t.status === "trial" ? "Trial ends on" : "Paid till"}>
-                <div className="flex gap-1.5">
-                  <input type="date" value={paidTill} onChange={(e) => setPaidTill(e.target.value)} className={field} />
-                  {paidTill !== localDay(t.planExpiresAt) && (
-                    <button
-                      type="button"
-                      disabled={busy !== null}
-                      onClick={() => void run("date", { planExpiresAt: paidTill ? new Date(`${paidTill}T23:59:00`).toISOString() : null }, "Date updated")}
-                      className="mt-1 grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-white"
-                      aria-label="Save date"
-                    >
-                      <Save className="size-4" />
-                    </button>
-                  )}
-                </div>
-              </Field>
-              <div className="rounded-2xl bg-surface px-3.5 py-2.5">
-                <p className="text-[11.5px] font-bold text-muted">Paid so far</p>
-                <b className="text-[17px] font-extrabold">{inr(t.totalPaid)}</b>
-                <p className="text-[11px] font-semibold text-muted">{t.lastPaidAt ? `last ${fmtDate(t.lastPaidAt)}` : "no payments yet"}</p>
-              </div>
+          <div className="mt-4 rounded-2xl bg-surface p-4">
+            <div className="flex items-center justify-between text-[13px] font-extrabold">
+              <span>Tables created</span>
+              <span>
+                {u?.ok ? (
+                  <>
+                    {u.tables} {limits.maxTables ? <span className="text-muted">/ {limits.maxTables} allowed</span> : <span className="text-leaf-600">· Unlimited</span>}
+                  </>
+                ) : (
+                  <span className="text-muted">{u ? u.error : "Checking…"}</span>
+                )}
+              </span>
             </div>
-
-            <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[12.5px] font-extrabold text-white hover:bg-leaf-600">
-                <Receipt className="size-4" /> Record payment
-              </button>
-              {t.status === "trial" && (
-                <>
-                  <button type="button" disabled={busy !== null} onClick={() => void run("t7", { extendTrialDays: 7 }, "Trial extended by 7 days")} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-extrabold shadow-soft hover:bg-surface">
-                    <Sparkles className="size-4" /> +7 days trial
-                  </button>
-                  <button type="button" disabled={busy !== null} onClick={() => void run("t14", { extendTrialDays: 14 }, "Trial extended by 14 days")} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-extrabold shadow-soft hover:bg-surface">
-                    +14 days
-                  </button>
-                </>
-              )}
-              {t.status === "suspended" ? (
-                <button type="button" disabled={busy !== null} onClick={() => void run("status", { status: "active" }, `${t.name} reactivated`)} className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft">
-                  {busy === "status" ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Reactivate
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  disabled={busy !== null}
-                  onClick={() => confirm(`Suspend ${t.name}? Its QR menu, counter and kitchen stop working until you reactivate it.`) && void run("status", { status: "suspended" }, `${t.name} suspended`)}
-                  className="flex h-10 items-center gap-1.5 rounded-full bg-[#fdecea] px-4 text-[12.5px] font-extrabold text-nonveg hover:bg-[#fad8d4]"
-                >
-                  {busy === "status" ? <Loader2 className="size-4 animate-spin" /> : <Ban className="size-4" />} Suspend
-                </button>
-              )}
-              {t.ownerEmail && (d.attention || t.status === "trial") && (
-                <a href={reminderMailto(t, api.now)} className="flex h-10 items-center gap-1.5 rounded-full bg-white px-3.5 text-[12.5px] font-extrabold shadow-soft hover:bg-surface">
-                  <Mail className="size-4" /> Remind
-                </a>
-              )}
-            </div>
-          </Card>
-
-          {/* usage */}
-          <Card className="p-4">
-            <CardTitle title="Usage" sub={u?.ok ? `checked ${ago(new Date(api.usage!.now).toISOString(), api.now)}` : undefined}>
-              <button type="button" onClick={api.refreshUsage} className="text-[12px] font-extrabold text-leaf-600 hover:underline">
-                {api.usageLoading ? "Checking…" : "Refresh"}
-              </button>
-            </CardTitle>
-            {!u ? (
-              <p className="mt-3 text-[12.5px] font-semibold text-muted">Reading the restaurant&apos;s database…</p>
-            ) : !u.ok ? (
-              <p className="mt-3 rounded-2xl bg-surface px-3.5 py-2.5 text-[12.5px] font-bold text-muted">{u.error}</p>
-            ) : (
-              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                <Stat label="Orders today" value={String(u.ordersToday)} />
-                <Stat label="Paid today" value={inr(u.salesToday)} />
-                <Stat label="Tables" value={String(u.tables)} />
-                <Stat label="Last order" value={u.lastOrderAt ? ago(u.lastOrderAt, api.now) : "none yet"} />
-                <div className="col-span-2 flex items-center gap-3 rounded-2xl bg-surface px-3.5 py-2.5 sm:col-span-4">
-                  <span className="text-[11.5px] font-bold text-muted">Orders, last 7 days</span>
-                  <Spark data={u.orders7d} w={160} h={30} />
-                  <b className="ml-auto text-[15px] font-extrabold">{u.orders7d.reduce((a, b) => a + b, 0)}</b>
-                </div>
+            {limits.maxTables && u?.ok && (
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-white">
+                <div
+                  className={`h-full rounded-full transition-all ${tablePct >= 100 ? "bg-nonveg" : tablePct >= 80 ? "bg-[#e0a43a]" : "bg-leaf-500"}`}
+                  style={{ width: `${tablePct}%` }}
+                />
               </div>
             )}
-            <p className="mt-2.5 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">
+            <p className="mt-2 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">
               <Database className="size-3.5" /> {t.neonDbName ?? "Shared default database"}
               {u?.latencyMs != null && ` · ${u.latencyMs} ms`}
             </p>
-          </Card>
+          </div>
 
-          {/* details */}
-          <Card className="p-4">
-            <CardTitle title="Details" sub={`joined ${fmtDate(t.createdAt)}`} />
+          <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            {featureRows.map((f) => (
+              <div key={f.label} className={`flex items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-[12.5px] font-bold ${f.on ? "bg-leaf-50 text-ink" : "bg-surface text-muted"}`}>
+                <span className={`grid size-7 shrink-0 place-items-center rounded-xl ${f.on ? "bg-leaf-500 text-white" : "bg-white text-muted"}`}>
+                  {f.on ? <Check className="size-4" strokeWidth={3} /> : <Lock className="size-3.5" />}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <b className="block truncate">{f.label}</b>
+                  <small className="text-[11px] font-semibold opacity-75">{f.on ? "Unlocked" : `Locked · requires ${f.req}`}</small>
+                </span>
+              </div>
+            ))}
+          </div>
+        </Card>
+
+        <Card className="p-5">
+          <CardTitle title="Subscription & billing" sub={`${inr(t.billingCycle === "yearly" ? activePlan.yearlyPrice : activePlan.monthlyPrice)} / ${t.billingCycle === "yearly" ? "year" : "month"}`} />
+          <div className="mt-3 grid grid-cols-2 gap-2.5">
+            <Field label="Plan">
+              <select
+                disabled={busy !== null}
+                value={t.plan}
+                onChange={(e) => void run("plan", { plan: e.target.value }, `${t.name} moved to ${planById(e.target.value, plans).name}`)}
+                className={field}
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} · {inr(p.monthlyPrice)}/mo
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field label="Billing cycle">
+              <select
+                disabled={busy !== null}
+                value={t.billingCycle}
+                onChange={(e) => void run("cycle", { billingCycle: e.target.value as BillingCycle }, `${t.name} now billed ${e.target.value}`)}
+                className={field}
+              >
+                <option value="monthly">Monthly · {inr(activePlan.monthlyPrice)}</option>
+                <option value="yearly">Yearly · {inr(activePlan.yearlyPrice)}</option>
+              </select>
+            </Field>
+            <Field label={t.status === "trial" ? "Trial ends on" : "Paid till"}>
+              <div className="flex gap-1.5">
+                <input type="date" value={paidTill} onChange={(e) => setPaidTill(e.target.value)} className={field} />
+                {paidTill !== localDay(t.planExpiresAt) && (
+                  <button
+                    type="button"
+                    disabled={busy !== null}
+                    onClick={() => void run("date", { planExpiresAt: paidTill ? new Date(`${paidTill}T23:59:00`).toISOString() : null }, "Date updated")}
+                    className="mt-1 grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-white"
+                    aria-label="Save date"
+                  >
+                    <Save className="size-4" />
+                  </button>
+                )}
+              </div>
+            </Field>
+            <div className="rounded-2xl bg-surface px-3.5 py-2.5">
+              <p className="text-[11.5px] font-bold text-muted">Paid so far</p>
+              <b className="text-[17px] font-extrabold">{inr(t.totalPaid)}</b>
+              <p className="text-[11px] font-semibold text-muted">
+                {t.autopay ? "Razorpay Autopay ON" : t.lastPaidAt ? `last ${fmtDate(t.lastPaidAt)}` : "no payments yet"}
+              </p>
+            </div>
+          </div>
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[12.5px] font-extrabold text-white hover:bg-leaf-600">
+              <Receipt className="size-4" /> Record payment
+            </button>
+            {t.status === "trial" && (
+              <button type="button" disabled={busy !== null} onClick={() => void run("t7", { extendTrialDays: 7 }, "Trial extended by 7 days")} className="flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-extrabold hover:bg-line">
+                <Sparkles className="size-4" /> +7 days trial
+              </button>
+            )}
+            {t.status === "suspended" ? (
+              <button type="button" disabled={busy !== null} onClick={() => void run("status", { status: "active" }, `${t.name} reactivated`)} className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft">
+                {busy === "status" ? <Loader2 className="size-4 animate-spin" /> : <Play className="size-4" />} Reactivate
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy !== null}
+                onClick={() => confirm(`Suspend ${t.name}? Its QR menu, counter and kitchen stop working until you reactivate it.`) && void run("status", { status: "suspended" }, `${t.name} suspended`)}
+                className="flex h-10 items-center gap-1.5 rounded-full bg-[#fdecea] px-4 text-[12.5px] font-extrabold text-nonveg hover:bg-[#fad8d4]"
+              >
+                {busy === "status" ? <Loader2 className="size-4 animate-spin" /> : <Ban className="size-4" />} Suspend
+              </button>
+            )}
+            {t.ownerEmail && (d.attention || t.status === "trial") && (
+              <a href={reminderMailto(t, api.now)} className="flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-extrabold hover:bg-line">
+                <Mail className="size-4" /> Remind
+              </a>
+            )}
+          </div>
+        </Card>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <Card className="p-5">
+          <CardTitle title="Client details & credentials" sub={`joined ${fmtDate(t.createdAt)}`} />
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              void run("details", { name, ownerName, ownerEmail, staffPin, notes }, `Saved ${name}`);
+            }}
+            className="mt-3 space-y-2.5"
+          >
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="Restaurant name">
+                <input required value={name} onChange={(e) => setName(e.target.value)} className={field} />
+              </Field>
+              {t.hasLogin ? (
+                <Field label="Sign-in">
+                  <span className="mt-1 flex h-10 items-center gap-1.5 rounded-2xl bg-leaf-50 px-3 text-[12.5px] font-extrabold text-leaf-600">
+                    <KeyRound className="size-4" /> Email + password
+                  </span>
+                </Field>
+              ) : (
+                <Field label="Staff PIN">
+                  <input required value={staffPin} onChange={(e) => setStaffPin(e.target.value.replace(/\D/g, "").slice(0, 6))} className={`${field} font-mono`} />
+                </Field>
+              )}
+              <Field label="Owner name">
+                <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className={field} />
+              </Field>
+              <Field label="Owner email">
+                <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} className={field} />
+              </Field>
+            </div>
+            <Field label="Notes (only you see these)">
+              <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded-2xl bg-surface p-3 text-[13.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-ink" />
+            </Field>
+            <button
+              type="submit"
+              disabled={!dirty || busy !== null || !name.trim() || staffPin.length < 4}
+              className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-40"
+            >
+              {busy === "details" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save details
+            </button>
+          </form>
+          {t.hasLogin && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
-                void run("details", { name, ownerName, ownerEmail, staffPin, notes }, `Saved ${name}`);
+                void run("password", { password: newPassword }, `New password set for ${t.name} — they're signed out everywhere`).then(() => setNewPassword(""));
               }}
-              className="mt-3 space-y-2.5"
+              className="mt-3.5 border-t border-dashed border-line pt-3"
             >
-              <div className="grid grid-cols-2 gap-2.5">
-                <Field label="Restaurant name">
-                  <input required value={name} onChange={(e) => setName(e.target.value)} className={field} />
-                </Field>
-                {t.hasLogin ? (
-                  <Field label="Sign-in">
-                    <span className="mt-1 flex h-10 items-center gap-1.5 rounded-2xl bg-leaf-50 px-3 text-[12.5px] font-extrabold text-leaf-600">
-                      <KeyRound className="size-4" /> Email + password
-                    </span>
-                  </Field>
-                ) : (
-                  <Field label="Staff PIN">
-                    <input required value={staffPin} onChange={(e) => setStaffPin(e.target.value.replace(/\D/g, "").slice(0, 6))} className={`${field} font-mono`} />
-                  </Field>
-                )}
-                <Field label="Owner name">
-                  <input value={ownerName} onChange={(e) => setOwnerName(e.target.value)} className={field} />
-                </Field>
-                <Field label="Owner email">
-                  <input type="email" value={ownerEmail} onChange={(e) => setOwnerEmail(e.target.value)} className={field} />
-                </Field>
-              </div>
-              <Field label="Notes (only you see these)">
-                <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className="mt-1 w-full rounded-2xl bg-surface p-3 text-[13.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-ink" />
+              <Field label="Set a new login password (when they forget it)">
+                <div className="flex gap-2">
+                  <input type="text" autoComplete="off" value={newPassword} onChange={(e) => setNewPassword(e.target.value)} placeholder="8+ letters and numbers" className={`${field} font-mono`} />
+                  <button type="submit" disabled={busy !== null || newPassword.length < 8} className="mt-1 flex h-10 flex-none items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-40">
+                    {busy === "password" ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />} Set
+                  </button>
+                </div>
               </Field>
-              <button
-                type="submit"
-                disabled={!dirty || busy !== null || !name.trim() || staffPin.length < 4}
-                className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-40"
-              >
-                {busy === "details" ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />} Save details
-              </button>
+              <p className="mt-1 text-[11px] font-semibold text-muted">They sign in with {t.ownerEmail || "their email"} and this password. Every signed-in device is signed out.</p>
             </form>
-            {t.hasLogin && (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  void run("password", { password: newPassword }, `New password set for ${t.name} — they're signed out everywhere`).then(() => setNewPassword(""));
-                }}
-                className="mt-3.5 border-t border-dashed border-line pt-3"
-              >
-                <Field label="Set a new login password (when they forget it)">
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      autoComplete="off"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="8+ letters and numbers"
-                      className={`${field} font-mono`}
-                    />
-                    <button
-                      type="submit"
-                      disabled={busy !== null || newPassword.length < 8}
-                      className="mt-1 flex h-10 flex-none items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-40"
-                    >
-                      {busy === "password" ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />} Set
-                    </button>
-                  </div>
-                </Field>
-                <p className="mt-1 text-[11px] font-semibold text-muted">They sign in with {t.ownerEmail || "their email"} and this password. Every signed-in device is signed out.</p>
-              </form>
-            )}
-          </Card>
+          )}
+        </Card>
 
-          {/* invoices */}
-          <Card className="p-4">
+        <div className="space-y-4">
+          <Card className="p-5">
             <CardTitle title="Invoices" sub={`${payments.length}`} />
             {payments.length === 0 ? (
               <p className="mt-2 text-[12.5px] font-semibold text-muted">No payments recorded yet.</p>
@@ -486,9 +496,8 @@ export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; 
             )}
           </Card>
 
-          {/* history */}
           {events.length > 0 && (
-            <Card className="p-4">
+            <Card className="p-5">
               <CardTitle title="History" />
               <div className="mt-1">
                 {events.map((e) => (
@@ -498,8 +507,7 @@ export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; 
             </Card>
           )}
 
-          {/* danger zone */}
-          <div className="rounded-3xl border border-[#f6cfc9] bg-white p-4">
+          <div className="rounded-3xl border border-[#f6cfc9] bg-white p-5">
             <b className="text-[14px] font-extrabold text-nonveg">Remove client</b>
             <p className="mt-0.5 text-[12px] font-semibold text-muted">Takes the restaurant off the platform. You can also delete its Neon database.</p>
             <button type="button" onClick={() => setDeleting(true)} className="mt-2.5 flex h-10 items-center gap-1.5 rounded-full bg-[#fdecea] px-4 text-[12.5px] font-extrabold text-nonveg hover:bg-[#fad8d4]">
@@ -507,18 +515,9 @@ export function ClientDrawer({ api, t, onClose, onDeleted }: { api: ConsoleApi; 
             </button>
           </div>
         </div>
-      </motion.aside>
+      </div>
 
       {deleting && <DeleteClientModal t={t} onClose={() => setDeleting(false)} onDeleted={onDeleted} notify={api.notify} />}
-    </>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="rounded-2xl bg-surface px-3.5 py-2.5">
-      <p className="text-[11px] font-bold text-muted">{label}</p>
-      <b className="block truncate text-[15px] font-extrabold">{value}</b>
     </div>
   );
 }

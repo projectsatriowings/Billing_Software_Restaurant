@@ -67,6 +67,17 @@ export function touchTable(table: number) {
   state().seen[table] = Date.now();
 }
 
+/** Guest left the page: clear "seated" immediately if they haven't placed an order yet. */
+export function leaveTable(table: number) {
+  const s = state();
+  const t = s.tables[table];
+  if (t && (t.rounds.length > 0 || t.requests.length > 0 || t.billRequestedAt)) return;
+  if (s.seen[table] !== undefined) {
+    delete s.seen[table];
+    save();
+  }
+}
+
 export function getTable(table: number): StoredTable {
   const s = state();
   return (s.tables[table] ??= freshTable());

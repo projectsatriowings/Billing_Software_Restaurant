@@ -1,6 +1,6 @@
 // Shapes the Super Admin console gets from /api/admin/*. Shared by the server and the screens.
 
-import type { BillingCycle, PlanId, TenantStatus } from "./plans";
+import type { BillingCycle, PlanId, PlanInfo, TenantStatus } from "./plans";
 
 export interface AdminTenant {
   id: string;
@@ -21,6 +21,8 @@ export interface AdminTenant {
   hasLogin: boolean;
   lastPaidAt: string | null;
   totalPaid: number;
+  autopay?: boolean;
+  razorpaySubId?: string | null;
 }
 
 export type SubscriptionMethod = "upi" | "bank" | "card" | "cash" | "online" | "other";
@@ -66,6 +68,7 @@ export interface AdminOverview {
   payments: AdminPayment[];
   events: AdminEvent[];
   revenue: RevenueMonth[];
+  plans?: PlanInfo[];
 }
 
 /** How a restaurant is using the app, read from its own database. */

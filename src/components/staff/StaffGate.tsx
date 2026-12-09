@@ -6,6 +6,7 @@ import { Loader2 } from "lucide-react";
 import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
 import { LoginScreen } from "@/components/onboard/LoginScreen";
 import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
+import { applyThemeColor } from "@/lib/theme-color";
 
 /**
  * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
@@ -46,6 +47,12 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
   }, [signedOut]);
 
   const staff = info?.staff ?? null;
+
+  useEffect(() => {
+    if (info?.tenant?.themeColor !== undefined) {
+      applyThemeColor(info.tenant.themeColor);
+    }
+  }, [info?.tenant?.themeColor]);
 
   if (staff === null) {
     return (

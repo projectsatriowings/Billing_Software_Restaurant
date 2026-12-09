@@ -318,7 +318,7 @@ export function CounterScreen() {
 
         <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_380px] gap-4 2xl:grid-cols-[minmax(0,1fr)_430px] 2xl:gap-[18px]">
           {/* ---------- floor ---------- */}
-          <section className="rise flex min-h-0 min-w-0 flex-col gap-3 rounded-3xl border border-white bg-white/90 p-4 shadow-soft" style={{ "--i": 2 } as CSSProperties}>
+          <section data-tour="floor" className="rise flex min-h-0 min-w-0 flex-col gap-3 rounded-3xl border border-white bg-white/90 p-4 shadow-soft" style={{ "--i": 2 } as CSSProperties}>
             <div className="flex shrink-0 items-center gap-3">
               <h2 className="text-[19px] font-extrabold tracking-tight">Floor</h2>
               {editing && (
@@ -856,6 +856,35 @@ function ShopSettingsModal({
                 className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
               />
             </label>
+
+            <div className="grid grid-cols-2 gap-3">
+              <label className="block">
+                <span className="mb-1 block font-bold text-ink/80">CGST (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={28}
+                  step="0.5"
+                  value={form.cgstPct}
+                  onChange={(e) => setForm({ ...form, cgstPct: Number(e.target.value) })}
+                  placeholder="2.5"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                />
+              </label>
+              <label className="block">
+                <span className="mb-1 block font-bold text-ink/80">SGST (%)</span>
+                <input
+                  type="number"
+                  min={0}
+                  max={28}
+                  step="0.5"
+                  value={form.sgstPct}
+                  onChange={(e) => setForm({ ...form, sgstPct: Number(e.target.value) })}
+                  placeholder="2.5"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                />
+              </label>
+            </div>
           </div>
 
           {tenant && (

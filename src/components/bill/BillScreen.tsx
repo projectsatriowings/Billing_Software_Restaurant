@@ -12,7 +12,7 @@ import { ChefMascot } from "@/components/mascot/ChefMascot";
 import type { MascotState } from "@/components/mascot/mascot";
 import { ChefAvatar } from "@/components/orders/ChefAvatar";
 import type { PayMethod, TableView } from "@/lib/api-types";
-import { GST_RATE, billOf, formatINR } from "@/lib/order";
+import { billOf, formatINR } from "@/lib/order";
 import { canShowUpi, canUsePos, payModeLabel, posProviderLabel, upiLink } from "@/lib/payments";
 import { buildThermalBillData, downloadThermalBillPng, type ThermalBillData } from "@/lib/thermal-bill";
 import { useLive } from "@/lib/use-live";
@@ -44,7 +44,9 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
     return [...map.values()];
   }, [view]);
   const serviceChargePct = view?.shop.serviceChargePct ?? 0;
-  const { subtotal, gst, serviceCharge, discountAmount, total } = billOf(lines, serviceChargePct, view?.discount);
+  const cgstPct = view?.shop.cgstPct ?? 2.5;
+  const sgstPct = view?.shop.sgstPct ?? 2.5;
+  const { subtotal, cgst, sgst, gst, serviceCharge, discountAmount, total } = billOf(lines, serviceChargePct, view?.discount, { cgstPct, sgstPct });
 
   // only the ways this shop takes money; real payments go to the shop (UPI ID / card machine / cash)
   const methods = METHODS.filter((m) => view?.payments.methods[m.id] ?? true);
@@ -144,7 +146,12 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
               </ul>
               <div className="mt-2 space-y-1 border-t border-ink/10 pt-3 text-[13px] text-ink/65">
                 <div className="flex justify-between"><span>Item total</span><span className="text-ink">{formatINR(subtotal)}</span></div>
-                <div className="flex justify-between"><span>GST ({Math.round(GST_RATE * 100)}%)</span><span className="text-ink">{formatINR(gst)}</span></div>
+                {cgstPct > 0 && (
+                  <div className="flex justify-between"><span>CGST ({cgstPct}%)</span><span className="text-ink">{formatINR(cgst)}</span></div>
+                )}
+                {sgstPct > 0 && (
+                  <div className="flex justify-between"><span>SGST ({sgstPct}%)</span><span className="text-ink">{formatINR(sgst)}</span></div>
+                )}
                 {serviceCharge > 0 && (
                   <div className="flex justify-between"><span>Service charge ({serviceChargePct}%)</span><span className="text-ink">{formatINR(serviceCharge)}</span></div>
                 )}
@@ -171,6 +178,8 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
               <SplitBillModal
                 lines={lines}
                 serviceChargePct={serviceChargePct}
+                cgstPct={cgstPct}
+                sgstPct={sgstPct}
                 discount={view.discount}
                 grandTotal={total}
                 onClose={() => setSplitOpen(false)}

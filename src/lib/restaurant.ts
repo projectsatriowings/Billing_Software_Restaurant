@@ -10,12 +10,17 @@ export interface ShopReceiptSettings {
   /** FSSAI food licence number — Indian restaurant bills print it under the GSTIN */
   fssai: string;
   billPrefix: string;
+  cgstPct: number;
+  sgstPct: number;
   serviceChargePct: number;
   /** shop logo as a small data: URL (PNG / JPEG / WebP) — printed on bills, shown on sign-in */
   logo?: string;
+  /** primary accent color (#RRGGBB) — suggested from the shop logo */
+  themeColor?: string;
 }
 
 const LOGO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+const HEX_RE = /^#[0-9a-f]{6}$/i;
 export const MAX_LOGO_CHARS = 300_000;
 
 /** A valid logo, undefined for "no logo"; throws for something that isn't a small image. */
@@ -34,11 +39,17 @@ export const DEFAULT_RECEIPT_SETTINGS: ShopReceiptSettings = {
   gstin: "",
   fssai: "",
   billPrefix: "ABC",
+  cgstPct: 2.5,
+  sgstPct: 2.5,
   serviceChargePct: 5,
 };
 
 export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> | null): ShopReceiptSettings {
   const sc = override?.serviceChargePct;
+  const cgst = override?.cgstPct;
+  const sgst = override?.sgstPct;
+  const clampPct = (val: unknown, max: number, fallback: number) =>
+    typeof val === "number" && Number.isFinite(val) ? Math.min(max, Math.max(0, val)) : fallback;
   return {
     name: override?.name?.trim() || DEFAULT_RECEIPT_SETTINGS.name,
     tagline: override?.tagline !== undefined ? override.tagline.trim() : DEFAULT_RECEIPT_SETTINGS.tagline,
@@ -47,8 +58,11 @@ export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> |
     gstin: override?.gstin !== undefined ? override.gstin.trim() : DEFAULT_RECEIPT_SETTINGS.gstin,
     fssai: override?.fssai !== undefined ? override.fssai.trim() : DEFAULT_RECEIPT_SETTINGS.fssai,
     billPrefix: override?.billPrefix?.trim() || DEFAULT_RECEIPT_SETTINGS.billPrefix,
-    serviceChargePct: typeof sc === "number" && Number.isFinite(sc) ? Math.min(25, Math.max(0, sc)) : DEFAULT_RECEIPT_SETTINGS.serviceChargePct,
+    cgstPct: clampPct(cgst, 28, DEFAULT_RECEIPT_SETTINGS.cgstPct),
+    sgstPct: clampPct(sgst, 28, DEFAULT_RECEIPT_SETTINGS.sgstPct),
+    serviceChargePct: clampPct(sc, 25, DEFAULT_RECEIPT_SETTINGS.serviceChargePct),
     ...(typeof override?.logo === "string" && LOGO_RE.test(override.logo) ? { logo: override.logo } : {}),
+    ...(typeof override?.themeColor === "string" && HEX_RE.test(override.themeColor.trim()) ? { themeColor: override.themeColor.trim().toLowerCase() } : {}),
   };
 }
 

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Loader2, Minus, Phone, Plus, ReceiptText, Search, ShoppingBag, StickyNote, Trash2, User, X } from "lucide-react";
 import type { PayMethod, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { indexMenu, type MenuDish } from "@/lib/menu";
-import { GST_RATE, formatINR } from "@/lib/order";
+import { formatINR } from "@/lib/order";
 import { canShowUpi, canUsePos } from "@/lib/payments";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
 import { buildThermalBillData, type ThermalBillData } from "@/lib/thermal-bill";
@@ -107,7 +107,9 @@ export function TakeawayScreen() {
   });
   const items = lines.reduce((n, l) => n + l.qty, 0);
   const subtotal = lines.reduce((s, l) => s + l.d.price * l.qty, 0);
-  const gst = Math.round(subtotal * GST_RATE * 100) / 100;
+  const cgst = Math.round(subtotal * ((v.shop.cgstPct ?? 2.5) / 100) * 100) / 100;
+  const sgst = Math.round(subtotal * ((v.shop.sgstPct ?? 2.5) / 100) * 100) / 100;
+  const gst = Math.round((cgst + sgst) * 100) / 100;
   const total = Math.round((subtotal + gst) * 100) / 100;
   const blocked = lines.find((l) => soldOut.has(l.d.id));
 
@@ -157,7 +159,7 @@ export function TakeawayScreen() {
             <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Takeaway</h1>
             <p className="mt-1 truncate text-[13.5px] font-medium text-muted">Bill parcel orders here — the customer pays first, then the kitchen cooks it under a token number.</p>
           </div>
-          <div className="ml-auto flex shrink-0 gap-2.5">
+          <div data-tour="takeaway-token" className="ml-auto flex shrink-0 gap-2.5">
             <Pill label="Next token" value={`#${v.nextToken}`} dark />
             <Pill label="Orders today" value={String(today.length)} />
             <Pill label="Takeaway sales" value={rupees(sales)} />

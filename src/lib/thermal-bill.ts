@@ -1,5 +1,4 @@
 import type { BillDiscount, PayMethod } from "./api-types";
-import { GST_RATE } from "./order";
 import type { ShopReceiptSettings } from "./restaurant";
 
 // The restaurant bill, laid out like an 80 mm thermal receipt from a billing counter:
@@ -29,6 +28,8 @@ export interface ThermalBillData {
   subtotal: number;
   cgst: number;
   sgst: number;
+  cgstPct: number;
+  sgstPct: number;
   serviceCharge: number;
   serviceChargePct: number;
   discount: BillDiscount | null;
@@ -41,7 +42,6 @@ export interface ThermalBillData {
 
 /** Amounts print as plain numbers ("142.86"), like a billing printer — no ₹ glyph needed. */
 const amt = (n: number) => n.toFixed(2);
-const halfRate = () => `${((GST_RATE * 100) / 2).toFixed(2)}%`;
 const LOGO_PATH = "M7 4v14M4 4v5h6V4M15 4v14M15 4c4 1 5 5 2 8M4 19c5 3 11 3 16 0";
 
 export function buildThermalBillData(input: {
@@ -78,7 +78,10 @@ export function buildThermalBillData(input: {
     `${String(d.getDate()).padStart(2, "0")}/${mm}/${d.getFullYear()}, ` +
     `${h % 12 || 12}:${String(d.getMinutes()).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 
-  const cgst = Math.round((input.gst / 2) * 100) / 100;
+  const cgstPct = input.shop.cgstPct ?? 2.5;
+  const sgstPct = input.shop.sgstPct ?? 2.5;
+  const totalPct = cgstPct + sgstPct;
+  const cgst = totalPct > 0 ? Math.round((input.gst * (cgstPct / totalPct)) * 100) / 100 : 0;
   const sgst = Math.round((input.gst - cgst) * 100) / 100;
   const grandTotal = input.payment?.amount ?? input.total;
 
@@ -100,6 +103,8 @@ export function buildThermalBillData(input: {
     subtotal: input.subtotal,
     cgst,
     sgst,
+    cgstPct,
+    sgstPct,
     serviceCharge: input.serviceCharge ?? 0,
     serviceChargePct: input.shop.serviceChargePct ?? 0,
     discount: input.discount ?? null,
@@ -131,8 +136,8 @@ const placeOf = (bill: ThermalBillData): [string, string] =>
 function taxRows(bill: ThermalBillData): [string, string][] {
   const rows: [string, string][] = [
     ["SUB TOTAL", amt(bill.subtotal)],
-    [`CGST:${halfRate()}`, amt(bill.cgst)],
-    [`SGST:${halfRate()}`, amt(bill.sgst)],
+    ...(bill.cgstPct > 0 || bill.cgst > 0 ? [[`CGST:${bill.cgstPct.toFixed(2)}%`, amt(bill.cgst)] as [string, string]] : []),
+    ...(bill.sgstPct > 0 || bill.sgst > 0 ? [[`SGST:${bill.sgstPct.toFixed(2)}%`, amt(bill.sgst)] as [string, string]] : []),
   ];
   if (bill.serviceCharge > 0) rows.push([`SERVICE CHG:${bill.serviceChargePct}%`, amt(bill.serviceCharge)]);
   if (bill.discount && bill.discount.amount > 0) {

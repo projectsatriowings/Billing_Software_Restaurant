@@ -93,8 +93,9 @@ export async function ensureSchemaAndSeed(targetPool: pg.Pool, shopName?: string
         // only the built-in demo store gets the sample dishes; a registered restaurant starts
         // with an empty menu and builds its own in Counter → Menu
         menu: targetPool === g.__abcPool ? structuredClone(SEED_MENU).map((cat) => ({ ...cat, station: cat.station ?? stationOf(cat.id) })) : [],
-        // five starter tables (1–4 seat 8, 5 seats 4); they get floor spots automatically
-        tableConfig: [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
+        // the demo store gets five starter tables (1–4 seat 8, 5 seats 4; floor spots automatic);
+        // a registered restaurant starts with none and adds its own in Counter → Tables & QR
+        tableConfig: targetPool !== g.__abcPool ? [] : [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
       };
       await write(c, diff(rowsOf(emptyState(), now), rowsOf(s, now)));
     }

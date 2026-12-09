@@ -109,7 +109,7 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
   };
 
   return (
-    <section style={{ "--i": 1 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
+    <section data-tour="payments" style={{ "--i": 1 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
       <h2 className="text-[18px] font-extrabold">Payments</h2>
 
       {/* test or real */}

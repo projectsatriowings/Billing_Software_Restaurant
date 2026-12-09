@@ -49,7 +49,9 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
   const hasOrder = items.length > 0;
   const stage: OrderStage = hasOrder ? stageOf(items) : "placed";
   const serviceChargePct = view?.shop.serviceChargePct ?? 0;
-  const bill = useMemo(() => billOf(items, serviceChargePct, view?.discount), [items, serviceChargePct, view?.discount]);
+  const cgstPct = view?.shop.cgstPct ?? 2.5;
+  const sgstPct = view?.shop.sgstPct ?? 2.5;
+  const bill = useMemo(() => billOf(items, serviceChargePct, view?.discount, { cgstPct, sgstPct }), [items, serviceChargePct, view?.discount, cgstPct, sgstPct]);
   const paid = Boolean(view?.paidAt);
   const waiterCalled = Boolean(view?.lastWaiterCallAt && now - view.lastWaiterCallAt < 60_000);
   const waiterFirstName = meta.waiter.name.split(" ")[0];
@@ -177,7 +179,10 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
                 table={table}
                 phones={view.rounds.length}
                 subtotal={bill.subtotal}
-                gst={bill.gst}
+                cgstPct={cgstPct}
+                sgstPct={sgstPct}
+                cgst={bill.cgst}
+                sgst={bill.sgst}
                 serviceChargePct={serviceChargePct}
                 serviceCharge={bill.serviceCharge}
                 discount={view.discount}

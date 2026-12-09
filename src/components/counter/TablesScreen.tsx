@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, Check, Download, Globe, Loader2, Pencil, Plus, Printer, RefreshCw, Trash2, Users, Wifi, X } from "lucide-react";
+import { AlertTriangle, ArrowRight, Check, Download, Globe, Loader2, Pencil, Plus, Printer, QrCode, RefreshCw, Smartphone, Trash2, Users, Wifi, X } from "lucide-react";
 import { CountUp } from "@/components/ui/CountUp";
 import { useLive, useServerNow } from "@/lib/use-live";
 import type { TablesView } from "@/server/tables";
@@ -104,7 +104,7 @@ export function TablesScreen() {
               <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Tables &amp; QR codes</h1>
               <p className="mt-1 truncate text-[13.5px] font-medium text-muted">Every table gets its own QR code. Print the cards and put one on each table stand.</p>
             </div>
-            <button type="button" onClick={() => setDialog({ kind: "add" })} className="group ml-auto flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 text-[14.5px] font-extrabold shadow-soft hover:bg-surface hover:shadow-lift">
+            <button type="button" data-tour="add-table" onClick={() => setDialog({ kind: "add" })} className="group ml-auto flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-6 text-[14.5px] font-extrabold shadow-soft hover:bg-surface hover:shadow-lift">
               <Plus className="size-[18px] transition-transform duration-300 group-hover:rotate-90" /> Add table
             </button>
             <button
@@ -126,6 +126,18 @@ export function TablesScreen() {
           </section>
 
           <section className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_400px] gap-4 2xl:grid-cols-[minmax(0,1fr)_420px]">
+            {rows.length === 0 ? (
+              <EmptyTables
+                onAdd={() => setDialog({ kind: "add" })}
+                onAddMany={async (count) => {
+                  for (let n = 1; n <= count; n++) {
+                    if (!(await post({ action: "add", table: n, seats: 4 }))) return;
+                  }
+                  setPicked(1);
+                  setToast(`${count} tables added — print their cards`);
+                }}
+              />
+            ) : (
             <div className="flex min-h-0 flex-col gap-3.5">
               <div className="-m-1.5 grid min-h-0 flex-1 auto-rows-min grid-cols-2 gap-3.5 overflow-y-auto p-1.5 xl:grid-cols-3">
                 {rows.map((t, i) => (
@@ -167,6 +179,7 @@ export function TablesScreen() {
                 </span>
               </div>
             </div>
+            )}
 
             {shown ? (
               <Preview
@@ -180,7 +193,7 @@ export function TablesScreen() {
                 onPrint={() => setPrinting([shown.table])}
               />
             ) : (
-              <div className="rise grid place-items-center rounded-3xl bg-white p-6 text-center text-[13px] font-semibold text-muted shadow-soft">Add a table to see its card.</div>
+              <SampleCard restaurant={v.restaurant} />
             )}
           </section>
         </main>
@@ -252,6 +265,83 @@ export function TablesScreen() {
 }
 
 /* ------------------------------------------------------------------ */
+
+/** A new restaurant has no tables yet: what this page is for, in three steps, and the way to start. */
+function EmptyTables({ onAdd, onAddMany }: { onAdd: () => void; onAddMany: (count: number) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const steps = [
+    { icon: <Plus className="size-14 text-leaf-500" strokeWidth={1.8} />, title: "1 · Add a table", text: "Its number and how many seats. You can add more any time." },
+    { icon: <QrCode className="size-16" strokeWidth={1.4} />, title: "2 · Print its QR card", text: "Stand card, tent card or sticker — put it on the table." },
+    { icon: <Smartphone className="size-14" strokeWidth={1.4} />, title: "3 · Guests scan & order", text: "Orders reach the counter and kitchen. Bills settle here." },
+  ];
+  return (
+    <div style={{ "--i": 2 } as CSSProperties} className="rise flex min-h-0 flex-col overflow-y-auto rounded-3xl bg-white p-8 shadow-soft">
+      <span className="w-fit rounded-full bg-leaf-50 px-3 py-1 text-[12px] font-extrabold text-leaf-600">New here? Start with your tables</span>
+      <h2 className="mt-3 text-[24px] leading-tight font-extrabold tracking-tight">No tables yet — add one and its QR code is ready</h2>
+      <p className="mt-1.5 max-w-[640px] text-[14px] leading-relaxed font-semibold text-muted">
+        Every table gets its own QR card. Guests scan it with their phone camera, see your menu, order and pay — and the order comes straight to your counter and
+        kitchen.
+      </p>
+      <div className="mt-6 grid grid-cols-[1fr_auto_1fr_auto_1fr] items-stretch gap-2">
+        {steps.map((s, i) => (
+          <Fragment key={s.title}>
+            {i > 0 && <ArrowRight className="size-6 self-center text-leaf-300" />}
+            <div className="rounded-[22px] bg-surface p-4">
+              <div className="grid h-[120px] place-items-center rounded-2xl bg-white">{s.icon}</div>
+              <b className="mt-3 block text-[15px] font-extrabold">{s.title}</b>
+              <span className="mt-0.5 block text-[12.5px] leading-snug font-semibold text-muted">{s.text}</span>
+            </div>
+          </Fragment>
+        ))}
+      </div>
+      <div className="mt-6 flex flex-wrap items-center gap-3">
+        <button type="button" onClick={onAdd} className="flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[14.5px] font-extrabold text-white hover:bg-ink-soft">
+          <Plus className="size-[18px]" /> Add your first table
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          onClick={async () => {
+            setBusy(true);
+            await onAddMany(5);
+            setBusy(false);
+          }}
+          className="flex h-12 items-center gap-2 rounded-full bg-surface px-6 text-[14.5px] font-extrabold hover:bg-line disabled:opacity-60"
+        >
+          {busy && <Loader2 className="size-4 animate-spin" />} Add 5 tables at once
+        </button>
+        <span className="text-[12px] font-semibold text-muted">4 seats each — change any table later</span>
+      </div>
+    </div>
+  );
+}
+
+/** Before the first table: how a table's QR card will look (a sample, nothing to scan). */
+function SampleCard({ restaurant }: { restaurant: string }) {
+  return (
+    <div style={{ "--i": 3 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
+      <h2 className="text-[18px] font-extrabold">Card preview</h2>
+      <p className="text-[12.5px] font-semibold text-muted">This is how a table&apos;s QR card will look</p>
+      <div className="grid flex-1 place-items-center py-6">
+        <div className="relative w-[250px] rounded-[22px] bg-gradient-to-b from-leaf-50 to-white to-40% p-6 text-center shadow-lift">
+          <span className="absolute top-3 -right-2 rounded-full bg-ink px-2.5 py-1 text-[11px] font-extrabold text-white">Sample</span>
+          <svg className="mx-auto size-8 text-leaf-600" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+            <path d="M6 34h36" />
+            <path d="M10 34a14 14 0 0 1 28 0" />
+            <path d="M24 14v-4M21 10h6" />
+          </svg>
+          <p className="mt-1.5 text-[11px] font-extrabold tracking-[0.2em]">{restaurant.toUpperCase()}</p>
+          <p className="mt-3 text-[11px] font-extrabold tracking-[0.2em]">TABLE</p>
+          <p className="text-[44px] leading-none font-extrabold">1</p>
+          <div className="mx-auto mt-3 grid size-[140px] place-items-center rounded-2xl border-[3px] border-ink">
+            <QrCode className="size-[100px] text-[#c9c9c4]" strokeWidth={1.3} />
+          </div>
+          <p className="mt-2.5 text-[13px] font-extrabold">Scan to order</p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 function TableIcon() {
   return (

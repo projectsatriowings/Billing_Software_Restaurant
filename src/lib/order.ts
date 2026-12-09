@@ -54,9 +54,23 @@ export function stageOf(items: OrderItem[]): OrderStage {
   return "placed";
 }
 
-export function billOf(items: { qty: number; price: number }[], serviceChargePct = 0, discount?: DiscountInput | null) {
+export interface TaxRates {
+  cgstPct?: number;
+  sgstPct?: number;
+}
+
+export function billOf(
+  items: { qty: number; price: number }[],
+  serviceChargePct = 0,
+  discount?: DiscountInput | null,
+  tax: TaxRates = { cgstPct: 2.5, sgstPct: 2.5 },
+) {
   const subtotal = items.reduce((sum, i) => sum + i.qty * i.price, 0);
-  const gst = Math.round(subtotal * GST_RATE * 100) / 100;
+  const cgstPct = Math.max(0, Number(tax.cgstPct ?? 2.5) || 0);
+  const sgstPct = Math.max(0, Number(tax.sgstPct ?? 2.5) || 0);
+  const cgst = Math.round(subtotal * (cgstPct / 100) * 100) / 100;
+  const sgst = Math.round(subtotal * (sgstPct / 100) * 100) / 100;
+  const gst = Math.round((cgst + sgst) * 100) / 100;
   const serviceCharge = Math.round(subtotal * (Math.max(0, serviceChargePct) / 100) * 100) / 100;
   const gross = subtotal + gst + serviceCharge;
   let discountAmount = 0;
@@ -68,7 +82,7 @@ export function billOf(items: { qty: number; price: number }[], serviceChargePct
     discountAmount = Math.min(gross, Math.max(0, discountAmount));
   }
   const total = Math.max(0, Math.round((gross - discountAmount) * 100) / 100);
-  return { subtotal, gst, serviceCharge, discountAmount, total, count: items.reduce((n, i) => n + i.qty, 0) };
+  return { subtotal, cgst, sgst, gst, serviceCharge, discountAmount, total, count: items.reduce((n, i) => n + i.qty, 0) };
 }
 
 const inr = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 });

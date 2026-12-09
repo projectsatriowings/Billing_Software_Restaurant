@@ -52,7 +52,6 @@ export function RegisterScreen() {
     slug: "",
     tagline: "",
     phone: "",
-    tables: "8",
     placeType: "Restaurant",
     address: "",
     city: "",
@@ -139,7 +138,6 @@ export function RegisterScreen() {
             slug: f.slug,
             tagline: f.tagline,
             phone: f.phone,
-            tables: Number(f.tables),
             placeType: f.placeType,
             logo: logo ?? undefined,
             address: f.address,
@@ -278,14 +276,9 @@ export function RegisterScreen() {
             <Field label="Tagline" optional>
               <input maxLength={80} value={f.tagline} onChange={set("tagline")} placeholder="Good food. Great memories." className={inputCls} />
             </Field>
-            <div className="grid grid-cols-2 gap-2.5">
-              <Field label="Shop phone *">
-                <input required type="tel" maxLength={20} value={f.phone} onChange={set("phone")} placeholder="98765 43210" className={inputCls} />
-              </Field>
-              <Field label="Number of tables *">
-                <input required type="number" min={1} max={100} value={f.tables} onChange={set("tables")} className={inputCls} />
-              </Field>
-            </div>
+            <Field label="Shop phone *">
+              <input required type="tel" maxLength={20} value={f.phone} onChange={set("phone")} placeholder="98765 43210" className={inputCls} />
+            </Field>
             <Field label="Type of place">
               <span className="relative block">
                 <select value={f.placeType} onChange={set("placeType")} className={`${inputCls} appearance-none pr-9`}>

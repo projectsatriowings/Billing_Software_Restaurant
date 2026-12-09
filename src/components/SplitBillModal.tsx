@@ -13,12 +13,16 @@ interface Line {
 export function SplitBillModal({
   lines,
   serviceChargePct,
+  cgstPct = 2.5,
+  sgstPct = 2.5,
   discount,
   grandTotal,
   onClose,
 }: {
   lines: Line[];
   serviceChargePct: number;
+  cgstPct?: number;
+  sgstPct?: number;
   discount?: DiscountInput | null;
   grandTotal: number;
   onClose: () => void;
@@ -34,9 +38,9 @@ export function SplitBillModal({
       .map((l) => ({ qty: Math.min(l.qty, picked[l.name] ?? 0), price: l.price }))
       .filter((l) => l.qty > 0);
     if (selectedLines.length === 0) return { subtotal: 0, gst: 0, serviceCharge: 0, total: 0 };
-    const b = billOf(selectedLines, serviceChargePct, null);
+    const b = billOf(selectedLines, serviceChargePct, null, { cgstPct, sgstPct });
     // apply proportional discount if table had one
-    const full = billOf(lines, serviceChargePct, discount);
+    const full = billOf(lines, serviceChargePct, discount, { cgstPct, sgstPct });
     const ratio = full.subtotal > 0 ? b.subtotal / full.subtotal : 0;
     const discShare = Math.round(full.discountAmount * ratio * 100) / 100;
     return {
@@ -45,7 +49,7 @@ export function SplitBillModal({
       serviceCharge: b.serviceCharge,
       total: Math.max(0, Math.round((b.subtotal + b.gst + b.serviceCharge - discShare) * 100) / 100),
     };
-  }, [lines, picked, serviceChargePct, discount]);
+  }, [lines, picked, serviceChargePct, cgstPct, sgstPct, discount]);
 
   const setPick = (name: string, max: number, delta: number) => {
     setPicked((p) => {

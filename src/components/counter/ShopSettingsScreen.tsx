@@ -3,14 +3,16 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, Eye, EyeOff, Globe, KeyRound, Loader2, QrCode, ReceiptText, Store, UserRound, Wallet } from "lucide-react";
+import { ArrowRight, Check, Compass, Eye, EyeOff, Globe, KeyRound, Loader2, Palette, QrCode, ReceiptText, Store, UserRound, Wallet } from "lucide-react";
 import { PLACE_TYPES } from "@/lib/place-types";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
+import { DEFAULT_THEME_COLOR, applyThemeColor, extractLogoColors } from "@/lib/theme-color";
 import { useLive } from "@/lib/use-live";
 import type { ShopSettingsView } from "@/server/shop";
 import { ShopMark, passwordScore, resizeLogo, useHost } from "@/components/onboard/kit";
 import { PageSkeleton, useCounterSignOut } from "./CounterShell";
 import { Field } from "./PaymentsScreen";
+import { startTour } from "./GuideTour";
 
 const input =
   "h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500";
@@ -33,7 +35,7 @@ const joinAddress = (f: ShopForm) => [f.street.trim(), [f.city.trim(), f.pinCode
 
 const formOf = (r: ShopReceiptSettings): ShopForm => {
   const { address, ...rest } = r;
-  return { ...rest, logo: r.logo ?? "", ...splitAddress(address) };
+  return { ...rest, logo: r.logo ?? "", themeColor: r.themeColor ?? "", ...splitAddress(address) };
 };
 
 /** Counter → Shop settings: everything the restaurant gave when it registered, to change any time. */
@@ -73,11 +75,21 @@ export function ShopSettingsScreen() {
   return (
     <>
       <main className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto py-6 pr-6 pl-9">
-        <header className="rise shrink-0">
-          <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Shop settings</h1>
-          <p className="mt-1 text-[13.5px] font-medium text-muted">
-            The details you gave when you registered. Change them any time — bills, QR cards and the sign-in screen use them.
-          </p>
+        <header className="rise flex shrink-0 items-center gap-4">
+          <div className="min-w-0">
+            <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Shop settings</h1>
+            <p className="mt-1 text-[13.5px] font-medium text-muted">
+              The details you gave when you registered. Change them any time — bills, QR cards and the sign-in screen use them.
+            </p>
+          </div>
+          <button
+            type="button"
+            data-tour="replay-guide"
+            onClick={startTour}
+            className="ml-auto flex h-12 shrink-0 items-center gap-2 rounded-full bg-white px-5 text-[14px] font-extrabold shadow-soft hover:bg-surface hover:shadow-lift"
+          >
+            <Compass className="size-[18px]" /> Show the guide again
+          </button>
         </header>
         <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <ShopDetails initial={v.receipt} registered={v.registered} post={post} />
@@ -114,9 +126,27 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
   const [saved, setSaved] = useState(() => formOf(initial));
   const [busy, setBusy] = useState(false);
   const [logoError, setLogoError] = useState<string | null>(null);
+  const [suggestions, setSuggestions] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(f) !== JSON.stringify(saved);
   const set = <K extends keyof ShopForm>(k: K, val: ShopForm[K]) => setF((p) => ({ ...p, [k]: val }));
+
+  useEffect(() => {
+    let alive = true;
+    if (!f.logo) return;
+    void extractLogoColors(f.logo).then((cols) => {
+      if (alive) setSuggestions(cols);
+    });
+    return () => {
+      alive = false;
+    };
+  }, [f.logo]);
+
+  const activeColor = f.themeColor || DEFAULT_THEME_COLOR;
+  const pickTheme = (hex: string) => {
+    set("themeColor", hex);
+    applyThemeColor(hex);
+  };
 
   const problem =
     f.name.trim().length < 2
@@ -129,7 +159,14 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
     if (!file) return;
     setLogoError(null);
     try {
-      set("logo", await resizeLogo(file));
+      const dataUrl = await resizeLogo(file);
+      const cols = await extractLogoColors(dataUrl);
+      setSuggestions(cols);
+      setF((prev) => {
+        const nextColor = cols[0] ?? prev.themeColor;
+        if (nextColor) applyThemeColor(nextColor);
+        return { ...prev, logo: dataUrl, ...(nextColor ? { themeColor: nextColor } : {}) };
+      });
     } catch (err) {
       setLogoError(err instanceof Error ? err.message : "Couldn't use that image");
     }
@@ -168,7 +205,14 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
             {f.logo ? "Change" : "Upload"}
           </button>
           {f.logo && (
-            <button type="button" onClick={() => set("logo", "")} className="h-10 rounded-full bg-white px-4 text-[13px] font-bold hover:bg-line">
+            <button
+              type="button"
+              onClick={() => {
+                set("logo", "");
+                setSuggestions([]);
+              }}
+              className="h-10 rounded-full bg-white px-4 text-[13px] font-bold hover:bg-line"
+            >
               Remove
             </button>
           )}
@@ -183,6 +227,49 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
             e.target.value = "";
           }}
         />
+      </div>
+
+      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: activeColor }}>
+          <Palette className="size-4" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <b className="block text-[13px] font-extrabold">Software theme color</b>
+          <span className="block text-[11.5px] font-semibold text-muted">
+            {f.logo && suggestions.length > 0 ? "Suggested from your logo — click to preview" : "Upload your logo to auto-suggest matching colors"}
+          </span>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {(f.logo ? suggestions : []).map((hex) => {
+            const on = activeColor.toLowerCase() === hex.toLowerCase();
+            return (
+              <button
+                key={hex}
+                type="button"
+                title={`Use ${hex}`}
+                onClick={() => pickTheme(hex)}
+                style={{ background: hex }}
+                className={`size-8 rounded-full border-2 transition-transform hover:scale-110 ${on ? "border-ink ring-2 ring-ink/20" : "border-white shadow-xs"}`}
+              />
+            );
+          })}
+          <button
+            type="button"
+            title="Default theme green"
+            onClick={() => pickTheme(DEFAULT_THEME_COLOR)}
+            style={{ background: DEFAULT_THEME_COLOR }}
+            className={`size-8 rounded-full border-2 transition-transform hover:scale-110 ${activeColor.toLowerCase() === DEFAULT_THEME_COLOR ? "border-ink ring-2 ring-ink/20" : "border-white shadow-xs"}`}
+          />
+          <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-extrabold shadow-xs hover:bg-line">
+            <input
+              type="color"
+              value={activeColor}
+              onChange={(e) => pickTheme(e.target.value)}
+              className="size-4 cursor-pointer border-0 bg-transparent p-0"
+            />
+            Custom
+          </label>
+        </div>
       </div>
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -251,6 +338,28 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
             className={input}
           />
         </Field>
+        <Field label="Central GST — CGST (%)" hint="e.g. 2.5 for 5% GST · 0 for none">
+          <input
+            type="number"
+            min={0}
+            max={28}
+            step="0.5"
+            value={f.cgstPct}
+            onChange={(e) => set("cgstPct", Math.min(28, Math.max(0, Number(e.target.value) || 0)))}
+            className={input}
+          />
+        </Field>
+        <Field label="State GST — SGST (%)" hint="e.g. 2.5 for 5% GST · 0 for none">
+          <input
+            type="number"
+            min={0}
+            max={28}
+            step="0.5"
+            value={f.sgstPct}
+            onChange={(e) => set("sgstPct", Math.min(28, Math.max(0, Number(e.target.value) || 0)))}
+            className={input}
+          />
+        </Field>
       </div>
 
       <div className="mt-auto flex items-center gap-3 pt-5">
@@ -295,7 +404,9 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
     { name: "Filter Coffee", qty: 2, rate: 40 },
   ];
   const sub = lines.reduce((s, l) => s + l.qty * l.rate, 0);
-  const service = Math.round((sub * receipt.serviceChargePct) / 100);
+  const cgst = Math.round((sub * receipt.cgstPct) / 100 * 100) / 100;
+  const sgst = Math.round((sub * receipt.sgstPct) / 100 * 100) / 100;
+  const service = Math.round((sub * receipt.serviceChargePct) / 100 * 100) / 100;
   const row = "flex justify-between gap-3";
   return (
     <div className="w-full max-w-[340px] rounded-md bg-white px-6 py-6 font-mono text-[12px] leading-relaxed text-ink shadow-soft">
@@ -330,6 +441,18 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
         <span>Subtotal</span>
         <span>{sub.toFixed(2)}</span>
       </p>
+      {receipt.cgstPct > 0 && (
+        <p className={row}>
+          <span>CGST ({receipt.cgstPct}%)</span>
+          <span>{cgst.toFixed(2)}</span>
+        </p>
+      )}
+      {receipt.sgstPct > 0 && (
+        <p className={row}>
+          <span>SGST ({receipt.sgstPct}%)</span>
+          <span>{sgst.toFixed(2)}</span>
+        </p>
+      )}
       {receipt.serviceChargePct > 0 && (
         <p className={row}>
           <span>Service charge {receipt.serviceChargePct}%</span>
@@ -338,7 +461,7 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
       )}
       <p className={`${row} mt-1 text-[13.5px] font-extrabold`}>
         <span>TOTAL</span>
-        <span>₹{(sub + service).toFixed(2)}</span>
+        <span>₹{(sub + cgst + sgst + service).toFixed(2)}</span>
       </p>
       <p className="my-2.5 border-t border-dashed border-ink/30" />
       <p className="text-center text-[11px] text-ink/60">Sample bill — thank you, visit again!</p>

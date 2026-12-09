@@ -271,6 +271,8 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
       <SplitBillModal
         lines={t.lines}
         serviceChargePct={shop.serviceChargePct}
+        cgstPct={shop.cgstPct}
+        sgstPct={shop.sgstPct}
         discount={t.discount}
         grandTotal={t.total}
         onClose={() => setSplitOpen(false)}

@@ -4,13 +4,17 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, BadgeCheck, ReceiptText, Users } from "lucide-react";
 import type { BillDiscount } from "@/lib/api-types";
-import { GST_RATE, formatINR } from "@/lib/order";
+import { formatINR } from "@/lib/order";
 
 interface Props {
   table: number;
   phones: number;
   subtotal: number;
-  gst: number;
+  cgstPct?: number;
+  sgstPct?: number;
+  cgst?: number;
+  sgst?: number;
+  gst?: number;
   serviceChargePct?: number;
   serviceCharge?: number;
   discount?: BillDiscount | null;
@@ -25,7 +29,10 @@ export function BillCard({
   table,
   phones,
   subtotal,
-  gst,
+  cgstPct = 2.5,
+  sgstPct = 2.5,
+  cgst = 0,
+  sgst = 0,
   serviceChargePct = 0,
   serviceCharge = 0,
   discount,
@@ -50,10 +57,18 @@ export function BillCard({
           <dt>Item total</dt>
           <dd className="font-medium text-ink">{formatINR(subtotal)}</dd>
         </div>
-        <div className="flex justify-between py-1 text-ink/65">
-          <dt>GST ({Math.round(GST_RATE * 100)}%)</dt>
-          <dd className="font-medium text-ink">{formatINR(gst)}</dd>
-        </div>
+        {cgstPct > 0 && (
+          <div className="flex justify-between py-1 text-ink/65">
+            <dt>CGST ({cgstPct}%)</dt>
+            <dd className="font-medium text-ink">{formatINR(cgst)}</dd>
+          </div>
+        )}
+        {sgstPct > 0 && (
+          <div className="flex justify-between py-1 text-ink/65">
+            <dt>SGST ({sgstPct}%)</dt>
+            <dd className="font-medium text-ink">{formatINR(sgst)}</dd>
+          </div>
+        )}
         {serviceCharge > 0 && (
           <div className="flex justify-between py-1 text-ink/65">
             <dt>Service charge ({serviceChargePct}%)</dt>

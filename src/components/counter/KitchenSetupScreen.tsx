@@ -71,7 +71,7 @@ export function KitchenSetupScreen() {
         </header>
 
         {/* one kitchen, or separate sections */}
-        <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <section data-tour="kitchen-mode" style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <ModeCard
             on={one}
             icon={<ChefHat className="size-6" />}

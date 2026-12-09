@@ -6,6 +6,7 @@ import { motion } from "motion/react";
 import { CreditCard } from "lucide-react";
 import { StaffGate } from "@/components/staff/StaffGate";
 import { CounterSidebar } from "./CounterSidebar";
+import { GuideTour } from "./GuideTour";
 
 const SignOut = createContext<() => void>(() => {});
 
@@ -33,6 +34,8 @@ export function CounterShell({ children }: { children: ReactNode }) {
             >
               {children}
             </motion.div>
+            {/* first-time guide: stays mounted while it moves between pages */}
+            <GuideTour />
           </div>
         </SignOut.Provider>
       )}

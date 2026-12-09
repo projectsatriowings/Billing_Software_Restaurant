@@ -129,7 +129,7 @@ export function viewTable(table: number, now = Date.now()): TableView {
   const customerName = t.rounds.find((r) => r.by?.trim())?.by?.trim() || "Dine In Guest";
   const shop = resolveReceiptSettings(state().settings.receipt);
   const allLines = rounds.flatMap((r) => r.items);
-  const b = billOf(allLines, shop.serviceChargePct, t.discount);
+  const b = billOf(allLines, shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
   const discount: BillDiscount | null = t.discount && b.discountAmount > 0 ? { ...t.discount, amount: b.discountAmount } : null;
   return {
     now, table, sessionId: t.sessionId, rounds,
@@ -257,7 +257,7 @@ export function totalOf(table: number) {
   const t = getTable(table);
   const shop = resolveReceiptSettings(state().settings.receipt);
   const allItems = t.rounds.flatMap((r) => r.items);
-  return billOf(allItems, shop.serviceChargePct, t.discount).total;
+  return billOf(allItems, shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct }).total;
 }
 
 /**
@@ -479,7 +479,7 @@ function counterTable(table: number, t: StoredTable | undefined, now: number, pl
     }
   }
   const shop = resolveReceiptSettings(state().settings.receipt);
-  const b = billOf(allItems, shop.serviceChargePct, t?.discount);
+  const b = billOf(allItems, shop.serviceChargePct, t?.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
   const discount: BillDiscount | null = t?.discount && b.discountAmount > 0 ? { ...t.discount, amount: b.discountAmount } : null;
   const rounds = t?.rounds ?? [];
   const lastSeen = state().seen[table] ?? 0;
@@ -761,6 +761,8 @@ export function counterAction(
     case "save-receipt": {
       const r = input.receipt ?? {};
       const sc = Number(r.serviceChargePct);
+      const cgst = Number(r.cgstPct);
+      const sgst = Number(r.sgstPct);
       const prevLogo = s.settings.receipt?.logo;
       s.settings.receipt = {
         name: String(r.name ?? "").trim().slice(0, 60),
@@ -770,11 +772,15 @@ export function counterAction(
         gstin: String(r.gstin ?? "").trim().slice(0, 30),
         fssai: String(r.fssai ?? "").replace(/[^0-9]/g, "").slice(0, 14),
         billPrefix: String(r.billPrefix ?? "").trim().toUpperCase().slice(0, 10),
+        cgstPct: Number.isFinite(cgst) ? Math.min(28, Math.max(0, cgst)) : 2.5,
+        sgstPct: Number.isFinite(sgst) ? Math.min(28, Math.max(0, sgst)) : 2.5,
         serviceChargePct: Number.isFinite(sc) ? Math.min(25, Math.max(0, sc)) : 5,
       };
       // logo: left out = keep the current one, "" = remove it
       const logo = r.logo === undefined ? prevLogo : cleanLogo(r.logo);
       if (logo) s.settings.receipt.logo = logo;
+      const tc = r.themeColor === undefined ? s.settings.receipt?.themeColor : String(r.themeColor ?? "").trim();
+      if (tc && /^#[0-9a-f]{6}$/i.test(tc)) s.settings.receipt.themeColor = tc.toLowerCase();
       break;
     }
     default:
@@ -902,7 +908,7 @@ export function viewReports(now = Date.now()): ReportsView {
 
   for (const t of paidToday) {
     const items = t.rounds.flatMap((r) => r.items);
-    const b = billOf(items, t.table === 0 ? 0 : shop.serviceChargePct, t.discount);
+    const b = billOf(items, t.table === 0 ? 0 : shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
     const paidAmt = t.payment?.amount ?? b.total;
     sales += paidAmt;
     subtotal += b.subtotal;

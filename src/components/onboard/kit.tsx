@@ -123,6 +123,7 @@ export interface TenantView {
   slug: string;
   name: string;
   logo: string | null;
+  themeColor?: string | null;
   email: string;
   plan: "starter" | "growth" | "pro" | "enterprise";
   billingCycle: "monthly" | "yearly";

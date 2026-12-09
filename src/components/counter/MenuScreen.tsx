@@ -379,7 +379,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
             </div>
           );
         })}
-        <button type="button" onClick={onAdd} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
+        <button type="button" onClick={onAdd} data-tour="add-category" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
           <Plus className="size-3.5" /> Category
         </button>
       </div>

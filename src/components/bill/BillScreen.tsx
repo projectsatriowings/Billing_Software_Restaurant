@@ -82,7 +82,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
           </Link>
           <div className="text-center">
             <h1 className="text-[17px] font-extrabold">Bill</h1>
-            <p className="text-[11.5px] font-medium text-ink/55">Table {table}</p>
+            <p className="text-[11.5px] font-medium text-ink-text/55">Table {table}</p>
           </div>
         </header>
 
@@ -121,12 +121,12 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
         ) : (
           <>
             {realPay ? (
-              <div className="mt-5 flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-[12.5px] font-semibold text-ink/80">
+              <div className="mt-5 flex items-center gap-2 rounded-2xl bg-leaf-50 px-4 py-3 text-[12.5px] font-semibold text-ink-text/80">
                 <ShieldCheck className="size-4 shrink-0 text-leaf-600" />
                 You pay {view.shop.name} directly — the counter confirms it and your bill turns paid.
               </div>
             ) : (
-              <div className="mt-5 flex items-center gap-2 rounded-2xl bg-butter px-4 py-3 text-[12.5px] font-semibold text-ink/80">
+              <div className="mt-5 flex items-center gap-2 rounded-2xl bg-butter px-4 py-3 text-[12.5px] font-semibold text-ink-text/80">
                 <FlaskConical className="size-4 shrink-0" />
                 Test mode — no real charge. Real payments switch on when the restaurant goes live.
               </div>
@@ -134,7 +134,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
 
             <section className="mt-4 rounded-[28px] bg-surface p-4">
               <h2 className="mb-2 text-[15px] font-bold">Your items</h2>
-              <ul className="divide-y divide-dashed divide-ink/10 text-[13.5px]">
+              <ul className="divide-y divide-dashed divide-ink-text/10 text-[13.5px]">
                 {lines.map((l) => (
                   <li key={l.name} className="flex justify-between py-2">
                     <span>
@@ -144,16 +144,16 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
                   </li>
                 ))}
               </ul>
-              <div className="mt-2 space-y-1 border-t border-ink/10 pt-3 text-[13px] text-ink/65">
-                <div className="flex justify-between"><span>Item total</span><span className="text-ink">{formatINR(subtotal)}</span></div>
+              <div className="mt-2 space-y-1 border-t border-ink-text/10 pt-3 text-[13px] text-ink-text/65">
+                <div className="flex justify-between"><span>Item total</span><span className="text-ink-text">{formatINR(subtotal)}</span></div>
                 {cgstPct > 0 && (
-                  <div className="flex justify-between"><span>CGST ({cgstPct}%)</span><span className="text-ink">{formatINR(cgst)}</span></div>
+                  <div className="flex justify-between"><span>CGST ({cgstPct}%)</span><span className="text-ink-text">{formatINR(cgst)}</span></div>
                 )}
                 {sgstPct > 0 && (
-                  <div className="flex justify-between"><span>SGST ({sgstPct}%)</span><span className="text-ink">{formatINR(sgst)}</span></div>
+                  <div className="flex justify-between"><span>SGST ({sgstPct}%)</span><span className="text-ink-text">{formatINR(sgst)}</span></div>
                 )}
                 {serviceCharge > 0 && (
-                  <div className="flex justify-between"><span>Service charge ({serviceChargePct}%)</span><span className="text-ink">{formatINR(serviceCharge)}</span></div>
+                  <div className="flex justify-between"><span>Service charge ({serviceChargePct}%)</span><span className="text-ink-text">{formatINR(serviceCharge)}</span></div>
                 )}
                 {discountAmount > 0 && (
                   <div className="flex justify-between font-semibold text-leaf-600">
@@ -169,7 +169,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
               <button
                 type="button"
                 onClick={() => setSplitOpen(true)}
-                className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white text-[13px] font-bold text-ink shadow-xs"
+                className="mt-3 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-white text-[13px] font-bold text-ink-text shadow-xs"
               >
                 <Users className="size-4 text-leaf-600" /> Split bill
               </button>
@@ -210,17 +210,17 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
                       aria-checked={on}
                       onClick={() => setPicked(id)}
                       className={`flex w-full items-center gap-3 rounded-3xl border-2 p-3 text-left transition-colors ${
-                        on ? "border-ink bg-white" : "border-transparent bg-surface"
+                        on ? "border-ink-text bg-white" : "border-transparent bg-surface"
                       }`}
                     >
-                      <span className={`grid size-11 place-items-center rounded-2xl ${on ? "bg-ink text-white" : "bg-white text-ink"}`}>
+                      <span className={`grid size-11 place-items-center rounded-2xl ${on ? "bg-ink text-white" : "bg-white text-ink-text"}`}>
                         <Icon className="size-5" />
                       </span>
                       <span className="flex-1">
                         <span className="block text-[14.5px] font-bold">{label}</span>
                         <span className="block text-[12px] text-muted">{realPay && id === "card" ? "The waiter brings the card machine" : hint}</span>
                       </span>
-                      <span className={`grid size-5 place-items-center rounded-full border-2 ${on ? "border-ink" : "border-ink/20"}`}>
+                      <span className={`grid size-5 place-items-center rounded-full border-2 ${on ? "border-ink-text" : "border-ink-text/20"}`}>
                         {on && <span className="size-2.5 rounded-full bg-ink" />}
                       </span>
                     </button>
@@ -286,7 +286,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
             )}
             <Link
               href={`/table/${table}`}
-              className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink/15 text-[13px] font-semibold text-ink/70"
+              className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink-text/15 text-[13px] font-semibold text-ink-text/70"
             >
               Order more — joins this same bill
             </Link>
@@ -348,7 +348,7 @@ function PaidView({
         </button>
 
         <div className="rounded-[28px] bg-surface p-3.5">
-          <div className="mb-2.5 flex items-center justify-center gap-1.5 text-[12px] font-bold text-ink/65">
+          <div className="mb-2.5 flex items-center justify-center gap-1.5 text-[12px] font-bold text-ink-text/65">
             <ReceiptText className="size-3.5" /> Your thermal receipt
           </div>
           <ThermalBillPreview bill={bill} />
@@ -368,7 +368,7 @@ function PaidView({
               <div className="mt-3 flex justify-center gap-1.5" role="radiogroup" aria-label="Rating">
                 {[1, 2, 3, 4, 5].map((n) => (
                   <button key={n} type="button" role="radio" aria-checked={stars === n} aria-label={`${n} stars`} onClick={() => setStars(n)}>
-                    <Star className={`size-9 transition-transform active:scale-90 ${n <= stars ? "fill-amber-400 text-amber-400" : "text-ink/20"}`} />
+                    <Star className={`size-9 transition-transform active:scale-90 ${n <= stars ? "fill-amber-400 text-amber-400" : "text-ink-text/20"}`} />
                   </button>
                 ))}
               </div>
@@ -416,7 +416,7 @@ function ClaimCard({ method, total, onChange }: { method: PayMethod; total: numb
       <p className="mt-4 text-[17px] font-extrabold">{text.title}</p>
       <p className="mt-1 text-[13px] text-muted">{text.body}</p>
       <p className="mt-3 text-[22px] font-extrabold tracking-tight">{formatINR(total)}</p>
-      <button type="button" onClick={onChange} className="mt-4 h-10 rounded-full bg-white px-5 text-[13px] font-bold text-ink shadow-xs">
+      <button type="button" onClick={onChange} className="mt-4 h-10 rounded-full bg-white px-5 text-[13px] font-bold text-ink-text shadow-xs">
         Pay a different way
       </button>
     </section>

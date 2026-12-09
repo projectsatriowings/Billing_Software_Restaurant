@@ -49,7 +49,7 @@ function Mark({ className, stroke = 3.4 }: { className?: string; stroke?: number
 
 function QrBox({ url, className }: { url: string; className: string }) {
   return (
-    <div className={`relative rounded-[1.6em] bg-white p-[0.8em] shadow-[0_0_0_0.2em_#141414] ${className}`}>
+    <div className={`relative rounded-[1.6em] bg-white p-[0.8em] shadow-[0_0_0_0.2em_var(--color-ink)] ${className}`}>
       <QrSvg text={url} className="size-full" />
       <span className="absolute top-1/2 left-1/2 grid size-[2.6em] -translate-1/2 place-items-center rounded-[0.8em] border-[0.3em] border-white bg-leaf-500 text-white">
         <Mark className="size-[1.4em]" stroke={5} />
@@ -60,7 +60,7 @@ function QrBox({ url, className }: { url: string; className: string }) {
 
 function WifiIcon({ className }: { className?: string }) {
   return (
-    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="#9fd35a" strokeWidth="2.4" strokeLinecap="round" aria-hidden="true">
+    <svg className={className} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" style={{ color: "var(--color-leaf-400)" }} strokeLinecap="round" aria-hidden="true">
       <path d="M5 12.5a10 10 0 0 1 14 0M8.5 16a5 5 0 0 1 7 0M2 9a15 15 0 0 1 20 0M12 19.5v.01" />
     </svg>
   );
@@ -99,8 +99,8 @@ function Curve({ className }: { className: string }) {
     <svg className={`absolute inset-x-0 top-0 ${className}`} viewBox="0 0 246 128" preserveAspectRatio="none" aria-hidden="true">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#e6f1d8" />
-          <stop offset="1" stopColor="#f4f9ee" />
+          <stop offset="0" style={{ stopColor: "var(--color-leaf-100)" }} />
+          <stop offset="1" style={{ stopColor: "var(--color-leaf-50)" }} />
         </linearGradient>
       </defs>
       <path d="M0,0 H246 V96 A220,220 0 0,1 0,96 Z" fill={`url(#${id})`} />
@@ -110,17 +110,17 @@ function Curve({ className }: { className: string }) {
 
 function StandCard({ d }: { d: CardData }) {
   return (
-    <div className="relative flex h-[34.4em] w-[24.6em] flex-col items-center overflow-hidden rounded-[1.6em] bg-white text-ink">
+    <div className="relative flex h-[34.4em] w-[24.6em] flex-col items-center overflow-hidden rounded-[1.6em] bg-white text-ink-text">
       <Curve className="h-[12.8em]" />
       <div className="relative pt-[1.4em] text-center">
         <Mark className="mx-auto size-[3em] text-leaf-600" />
         <b className="mt-[0.2em] block text-[1.3em] leading-tight font-extrabold tracking-[0.14em] uppercase">{d.restaurant}</b>
       </div>
       <div className="relative mt-[0.8em] flex items-baseline gap-[0.6em]">
-        <small className="text-[1.2em] font-extrabold tracking-[0.17em] text-ink/55">TABLE</small>
+        <small className="text-[1.2em] font-extrabold tracking-[0.17em] text-ink-text/55">TABLE</small>
         <b className="text-[4em] leading-none font-extrabold tracking-[-0.04em]">{d.table}</b>
       </div>
-      {d.showSeats && <small className="relative text-[1.05em] font-bold text-ink/55">Seats {d.seats}</small>}
+      {d.showSeats && <small className="relative text-[1.05em] font-bold text-ink-text/55">Seats {d.seats}</small>}
       <QrBox url={d.url} className={`${d.showSeats ? "mt-[0.6em]" : "mt-[1.1em]"} size-[12.6em]`} />
       <div className="mt-[0.7em] text-[1.5em] leading-tight font-extrabold tracking-[-0.01em]">Scan to order</div>
       <div className="mt-[0.6em] flex gap-[0.6em]">
@@ -161,7 +161,7 @@ function Footer({ d, className = "" }: { d: CardData; className?: string }) {
 
 function TentFace({ d }: { d: CardData }) {
   return (
-    <div className="relative flex h-[24.6em] w-[34.4em] flex-col overflow-hidden rounded-[1.6em] bg-white text-ink">
+    <div className="relative flex h-[24.6em] w-[34.4em] flex-col overflow-hidden rounded-[1.6em] bg-white text-ink-text">
       <span aria-hidden="true" className="absolute -top-[12em] -left-[8em] size-[30em] rounded-full bg-gradient-to-b from-leaf-100 to-leaf-50" />
       <div className="relative flex flex-1 items-center gap-[2em] px-[2.2em]">
         <div className="min-w-0 flex-1">
@@ -170,14 +170,14 @@ function TentFace({ d }: { d: CardData }) {
             <b className="text-[1.15em] font-extrabold tracking-[0.1em] whitespace-nowrap uppercase">{d.restaurant}</b>
           </div>
           <div className="mt-[1em] flex items-baseline gap-[0.6em]">
-            <small className="text-[1.2em] font-extrabold tracking-[0.17em] text-ink/55">TABLE</small>
+            <small className="text-[1.2em] font-extrabold tracking-[0.17em] text-ink-text/55">TABLE</small>
             <b className="text-[4.4em] leading-none font-extrabold tracking-[-0.04em]">{d.table}</b>
           </div>
-          {d.showSeats && <small className="block text-[1.05em] font-bold text-ink/55">Seats {d.seats}</small>}
+          {d.showSeats && <small className="block text-[1.05em] font-bold text-ink-text/55">Seats {d.seats}</small>}
           <div className="mt-[0.8em] text-[1.6em] font-extrabold">Scan to order</div>
           <div className="mt-[0.6em] flex flex-wrap gap-[0.5em]">
             {STEPS.map((s) => (
-              <span key={s} className="rounded-full bg-white px-[0.75em] py-[0.3em] text-[0.95em] font-bold text-leaf-600 shadow-[0_0_0_0.1em_#e6f1d8]">{s}</span>
+              <span key={s} className="rounded-full bg-white px-[0.75em] py-[0.3em] text-[0.95em] font-bold text-leaf-600 shadow-[0_0_0_0.1em_var(--color-leaf-100)]">{s}</span>
             ))}
           </div>
         </div>
@@ -190,14 +190,14 @@ function TentFace({ d }: { d: CardData }) {
 
 function Sticker({ d }: { d: CardData }) {
   return (
-    <div className="relative flex size-[20em] flex-col items-center overflow-hidden rounded-[2em] bg-white text-ink">
+    <div className="relative flex size-[20em] flex-col items-center overflow-hidden rounded-[2em] bg-white text-ink-text">
       <div className="mt-[1em] flex items-baseline gap-[0.5em]">
-        <small className="text-[1em] font-extrabold tracking-[0.15em] text-ink/55">TABLE</small>
+        <small className="text-[1em] font-extrabold tracking-[0.15em] text-ink-text/55">TABLE</small>
         <b className="text-[2.4em] leading-none font-extrabold">{d.table}</b>
       </div>
       <QrBox url={d.url} className="mt-[0.7em] size-[11.6em]" />
       <div className="mt-auto flex w-full items-center justify-center gap-[0.5em] bg-ink py-[0.65em] text-[1.1em] font-extrabold text-white">
-        <Mark className="size-[1.4em] text-[#9fd35a]" stroke={4} /> Scan to order
+        <Mark className="size-[1.4em] text-leaf-400" stroke={4} /> Scan to order
       </div>
     </div>
   );

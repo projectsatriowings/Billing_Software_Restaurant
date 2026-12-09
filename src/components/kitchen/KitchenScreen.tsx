@@ -183,16 +183,16 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
   const cookingNow = cols.cooking.length > 0;
 
   return (
-    <div className="flex min-h-dvh flex-col bg-backdrop text-ink xl:h-dvh xl:overflow-hidden">
+    <div className="flex min-h-dvh flex-col bg-backdrop text-ink-text xl:h-dvh xl:overflow-hidden">
       {/* ---------- header with the brand curve ---------- */}
-      <header className="relative shrink-0 bg-gradient-to-b from-[#EAF4DC] to-[#D3E8BB] px-4 pt-4 pb-3 sm:px-7">
+      <header className="relative shrink-0 bg-gradient-to-b from-hero-top to-leaf-200 px-4 pt-4 pb-3 sm:px-7">
         <div className="flex flex-wrap items-center gap-3 sm:gap-4">
           <div className="rise grid size-11 shrink-0 place-items-center rounded-full bg-white text-leaf-600 shadow-soft sm:size-12">
             <ChefHat className="size-[22px]" />
           </div>
           <div style={{ "--i": 1 } as CSSProperties} className="rise shrink-0 whitespace-nowrap">
             <h1 className="text-[20px] leading-tight font-extrabold tracking-tight sm:text-[22px]">Kitchen</h1>
-            <p className="text-[12px] font-semibold text-ink/55 sm:text-[12.5px]">Live orders</p>
+            <p className="text-[12px] font-semibold text-ink-text/55 sm:text-[12.5px]">Live orders</p>
           </div>
 
           <div style={{ "--i": 3 } as CSSProperties} className="rise ml-auto flex shrink-0 items-center gap-2 sm:gap-3 xl:order-3">
@@ -238,12 +238,12 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
                     onClick={() => setStation(s.id)}
                     aria-pressed={on}
                     className={`relative flex h-9 shrink-0 items-center gap-2 rounded-full border px-3 text-[12.5px] font-bold whitespace-nowrap sm:h-10 sm:px-3.5 sm:text-[13px] ${
-                      on ? "border-ink text-white" : "border-white bg-white/70 text-ink/70 hover:bg-white hover:text-ink hover:shadow-soft"
+                      on ? "border-ink-text text-white" : "border-white bg-white/70 text-ink-text/70 hover:bg-white hover:text-ink-text hover:shadow-soft"
                     }`}
                   >
                     {on && <motion.span layoutId="kitchen-station-pill" transition={{ type: "spring", stiffness: 480, damping: 36 }} className="absolute -inset-px rounded-full bg-ink" />}
                     <span className="relative">{s.name}</span>
-                    <b className={`relative rounded-full px-2 py-0.5 text-[11.5px] ${on ? "bg-white/20" : "bg-surface text-ink"}`}>{count}</b>
+                    <b className={`relative rounded-full px-2 py-0.5 text-[11.5px] ${on ? "bg-white/20" : "bg-surface text-ink-text"}`}>{count}</b>
                   </button>
                 );
               })}
@@ -274,7 +274,7 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
             type="button"
             onClick={() => setMobileTab(tab.id)}
             className={`flex-1 rounded-full py-2 text-[12px] font-extrabold transition-colors ${
-              mobileTab === tab.id ? "bg-ink text-white" : "bg-white text-ink/70"
+              mobileTab === tab.id ? "bg-ink text-white" : "bg-white text-ink-text/70"
             }`}
           >
             {tab.label}
@@ -311,7 +311,7 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
             ) : (
               <ul className="mt-2 max-h-[260px] overflow-y-auto">
                 {toCook.map(([name, qty]) => (
-                  <li key={name} className="flex animate-[rise_.4s_backwards] items-center gap-2.5 border-b border-dashed border-ink/8 py-1.5 text-[13.5px] font-semibold last:border-0">
+                  <li key={name} className="flex animate-[rise_.4s_backwards] items-center gap-2.5 border-b border-dashed border-ink-text/8 py-1.5 text-[13.5px] font-semibold last:border-0">
                     <b key={qty} className={`grid h-7 min-w-[34px] animate-[pop-in_.35s_backwards] place-items-center rounded-[10px] font-extrabold ${qty >= 3 ? "bg-spice text-white" : "bg-surface"}`}>{qty}</b>
                     {name}
                   </li>
@@ -341,7 +341,7 @@ export function KitchenScreen({ onSignedOut }: { onSignedOut: () => void }) {
                       aria-checked={!off}
                       aria-label={`${m.name} available`}
                       onClick={() => void setAvailable(m.id, off)}
-                      className={`relative h-[22px] w-10 shrink-0 rounded-full transition-colors ${off ? "bg-ink/15" : "bg-leaf-500"}`}
+                      className={`relative h-[22px] w-10 shrink-0 rounded-full transition-colors ${off ? "bg-scrim/15" : "bg-leaf-500"}`}
                     >
                       <span className={`absolute top-[3px] size-4 rounded-full bg-white shadow-sm transition-[left] duration-300 ease-[cubic-bezier(.22,1,.36,1)] ${off ? "left-[3px]" : "left-[21px]"}`} />
                     </button>
@@ -388,7 +388,7 @@ function Column({ i, loading, title, count, badge, hint, empty, children }: { i:
         <AnimatePresence initial={false} mode="popLayout">{children}</AnimatePresence>
         {loading && [0, 1].map((n) => <span key={n} aria-hidden="true" className="shimmer block h-[210px] rounded-[24px]" />)}
         {!loading && children.length === 0 && (
-          <p className="animate-[rise_.4s_backwards] rounded-[24px] border-2 border-dashed border-ink/10 p-6 text-center text-[12.5px] font-semibold text-muted">{empty}</p>
+          <p className="animate-[rise_.4s_backwards] rounded-[24px] border-2 border-dashed border-ink-text/10 p-6 text-center text-[12.5px] font-semibold text-muted">{empty}</p>
         )}
       </div>
     </section>

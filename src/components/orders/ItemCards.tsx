@@ -51,7 +51,7 @@ export function ItemCards({ items, now }: { items: (OrderItem & { readyAt?: numb
                   <span className={`size-1.5 rounded-full ${STATUS[item.status].dot}`} />
                   {STATUS[item.status].label}
                   {item.status === "cooking" && item.readyAt && now && item.readyAt - now > 0 ? (
-                    <span className="tabular-nums text-ink/50">· {mmss(item.readyAt - now)}</span>
+                    <span className="tabular-nums text-ink-text/50">· {mmss(item.readyAt - now)}</span>
                   ) : null}
                 </motion.span>
               </AnimatePresence>
@@ -63,7 +63,7 @@ export function ItemCards({ items, now }: { items: (OrderItem & { readyAt?: numb
                 <VegMark veg={item.isVeg} />
                 {item.isVeg ? "Veg" : "Non-veg"}
               </p>
-              <p className="mt-1 truncate text-[11px] text-ink/60">{item.note}</p>
+              <p className="mt-1 truncate text-[11px] text-ink-text/60">{item.note}</p>
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-[15px] font-extrabold">{formatINR(item.qty * item.price, { whole: true })}</span>
                 <SpiceLevel level={item.spice} />
@@ -82,7 +82,7 @@ function SpiceLevel({ level }: { level: number }) {
       {[1, 2, 3].map((n) => (
         <Flame
           key={n}
-          className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink/15"}`}
+          className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink-text/15"}`}
           strokeWidth={2}
         />
       ))}

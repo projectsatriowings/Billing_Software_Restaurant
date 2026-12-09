@@ -169,7 +169,7 @@ export function RegisterScreen() {
   const addressLine = [f.address, [f.city, f.pinCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   return (
-    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink">
+    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
       <SidePanel
         title={
           <>
@@ -373,7 +373,7 @@ export function RegisterScreen() {
                   placeholder="8+ letters and numbers"
                   className={`${inputCls} pr-11`}
                 />
-                <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-3 top-[19px] text-muted hover:text-ink">
+                <button type="button" onClick={() => setShowPw((s) => !s)} aria-label={showPw ? "Hide password" : "Show password"} className="absolute right-3 top-[19px] text-muted hover:text-ink-text">
                   {showPw ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}
                 </button>
               </span>
@@ -412,7 +412,7 @@ export function RegisterScreen() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-auto flex h-[50px] items-center justify-center gap-2 rounded-full bg-leaf-500 px-4 text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_rgb(127_165_58/.35)] hover:bg-leaf-600 disabled:opacity-60"
+              className="mt-auto flex h-[50px] items-center justify-center gap-2 rounded-full bg-leaf-500 px-4 text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)] hover:bg-leaf-600 disabled:opacity-60"
             >
               {busy ? (
                 <>

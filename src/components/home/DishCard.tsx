@@ -51,7 +51,7 @@ export function DishCard({ item, tint, qty, onAdd, onRemove, priority, soldOut }
           <VegMark veg={item.isVeg} />
           <span className="line-clamp-2 text-[13.5px] leading-tight font-bold">{item.name}</span>
         </p>
-        <p className="mt-1 truncate text-[11px] text-ink/55">{item.note}</p>
+        <p className="mt-1 truncate text-[11px] text-ink-text/55">{item.note}</p>
         <div className="mt-auto flex items-center justify-between pt-2.5">
           <span className="flex flex-col">
             <span className="text-[15px] font-extrabold">{formatINR(item.price, { whole: true })}</span>
@@ -105,7 +105,7 @@ function SpiceLevel({ level }: { level: number }) {
   return (
     <span className="flex" role="img" aria-label={`Spice level ${level} of 3`}>
       {[1, 2, 3].map((n) => (
-        <Flame key={n} className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink/15"}`} strokeWidth={2} />
+        <Flame key={n} className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink-text/15"}`} strokeWidth={2} />
       ))}
     </span>
   );

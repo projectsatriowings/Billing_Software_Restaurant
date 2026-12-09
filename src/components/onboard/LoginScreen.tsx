@@ -75,7 +75,7 @@ export function LoginScreen({
   const name = tenant?.name ?? "Sign in to your restaurant";
 
   return (
-    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink">
+    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
       <SidePanel
         title={
           <>
@@ -126,7 +126,7 @@ export function LoginScreen({
                   onChange={(e) => setPassword(e.target.value)}
                   className={`${inputCls} pr-11`}
                 />
-                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-3 top-[19px] text-muted hover:text-ink">
+                <button type="button" onClick={() => setShow((s) => !s)} aria-label={show ? "Hide password" : "Show password"} className="absolute right-3 top-[19px] text-muted hover:text-ink-text">
                   {show ? <EyeOff className="size-[17px]" /> : <Eye className="size-[17px]" />}
                 </button>
               </span>
@@ -179,7 +179,7 @@ export function LoginScreen({
           )}
           <div className="mt-4 text-center text-[12px] font-semibold text-muted">
             Not your restaurant?{" "}
-            <Link href="/register" className="font-extrabold text-ink hover:underline">
+            <Link href="/register" className="font-extrabold text-ink-text hover:underline">
               Register a new one
             </Link>
           </div>

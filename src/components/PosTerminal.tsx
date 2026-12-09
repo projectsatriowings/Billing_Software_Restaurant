@@ -54,7 +54,7 @@ export function PosCollectModal({ payments, amount, title, onPaid, onClose }: {
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center bg-scrim/45 p-6 backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div
@@ -63,7 +63,7 @@ export function PosCollectModal({ payments, amount, title, onPaid, onClose }: {
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="relative w-[390px] max-w-full rounded-3xl bg-white p-6 text-center text-ink shadow-lift"
+        className="relative w-[390px] max-w-full rounded-3xl bg-white p-6 text-center text-ink-text shadow-lift"
       >
         <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-surface hover:bg-line">
           <X className="size-4" />
@@ -78,7 +78,7 @@ export function PosCollectModal({ payments, amount, title, onPaid, onClose }: {
 
         <div className="mt-4 rounded-2xl bg-surface p-3.5 text-left text-[12.5px]">
           <div className="flex items-center justify-between gap-2">
-            <span className="font-extrabold text-ink">{pos.deviceName || "Counter POS"}</span>
+            <span className="font-extrabold text-ink-text">{pos.deviceName || "Counter POS"}</span>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-leaf-100 px-2.5 py-0.5 text-[11px] font-extrabold text-leaf-600">
               <span className="size-1.5 rounded-full bg-leaf-500" /> Connected
             </span>
@@ -87,10 +87,10 @@ export function PosCollectModal({ payments, amount, title, onPaid, onClose }: {
             {posProviderLabel(pos.provider)} · {connLabel}
             {pos.connection === "wifi" && pos.host ? ` (${pos.host})` : ""}
           </p>
-          <p className="mt-0.5 font-mono text-[11.5px] font-bold text-ink/70">TID: {pos.terminalId}</p>
+          <p className="mt-0.5 font-mono text-[11.5px] font-bold text-ink-text/70">TID: {pos.terminalId}</p>
         </div>
 
-        <p className="mt-3 text-[12px] font-semibold text-ink/70">
+        <p className="mt-3 text-[12px] font-semibold text-ink-text/70">
           {step === "waiting"
             ? `Sending ${formatINR(amount)} to ${pos.deviceName || "POS"} — tap or swipe card on the machine…`
             : step === "approved"
@@ -113,7 +113,7 @@ export function PosCollectModal({ payments, amount, title, onPaid, onClose }: {
             type="button"
             disabled={busy}
             onClick={() => void markPaidNow()}
-            className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-surface text-[12.5px] font-bold text-ink hover:bg-line disabled:opacity-60"
+            className="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-full bg-surface text-[12.5px] font-bold text-ink-text hover:bg-line disabled:opacity-60"
           >
             <Check className="size-3.5 text-leaf-600" /> Already swiped on POS — mark paid
           </button>

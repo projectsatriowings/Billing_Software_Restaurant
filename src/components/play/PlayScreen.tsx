@@ -109,7 +109,7 @@ export function PlayScreen({ table }: { table: number }) {
                 aria-selected={mode === "solo"}
                 onClick={() => setMode("solo")}
                 className={`flex h-10 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-extrabold transition-colors ${
-                  mode === "solo" ? "bg-ink text-white shadow-soft" : "text-ink/70 hover:text-ink"
+                  mode === "solo" ? "bg-ink text-white shadow-soft" : "text-ink-text/70 hover:text-ink-text"
                 }`}
               >
                 <User className="size-3.5" /> Solo
@@ -120,7 +120,7 @@ export function PlayScreen({ table }: { table: number }) {
                 aria-selected={mode === "local"}
                 onClick={() => setMode("local")}
                 className={`flex h-10 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-extrabold transition-colors ${
-                  mode === "local" ? "bg-ink text-white shadow-soft" : "text-ink/70 hover:text-ink"
+                  mode === "local" ? "bg-ink text-white shadow-soft" : "text-ink-text/70 hover:text-ink-text"
                 }`}
               >
                 <Smartphone className="size-3.5" /> Same Mobile
@@ -131,7 +131,7 @@ export function PlayScreen({ table }: { table: number }) {
                 aria-selected={mode === "online"}
                 onClick={() => setMode("online")}
                 className={`flex h-10 items-center justify-center gap-1.5 rounded-full text-[12.5px] font-extrabold transition-colors ${
-                  mode === "online" ? "bg-ink text-white shadow-soft" : "text-ink/70 hover:text-ink"
+                  mode === "online" ? "bg-ink text-white shadow-soft" : "text-ink-text/70 hover:text-ink-text"
                 }`}
               >
                 <Users className="size-3.5" /> Other Tables
@@ -166,7 +166,7 @@ export function PlayScreen({ table }: { table: number }) {
                           type="button"
                           onClick={() => setKind(k)}
                           aria-pressed={kind === k}
-                          className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${kind === k ? "border-ink bg-white shadow-soft" : "border-transparent bg-surface"}`}
+                          className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${kind === k ? "border-ink-text bg-white shadow-soft" : "border-transparent bg-surface"}`}
                         >
                           <GamePreview kind={k} />
                           <p className="mt-2 truncate text-[13px] font-extrabold">{GAMES[k].name}</p>
@@ -200,7 +200,7 @@ export function PlayScreen({ table }: { table: number }) {
                               type="button"
                               disabled={busy || p.busy}
                               onClick={() => act({ action: "create", kind, invite: p.id })}
-                              className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-semibold text-white disabled:bg-ink/20"
+                              className="flex h-9 items-center gap-1.5 rounded-full bg-ink px-3.5 text-[12.5px] font-semibold text-white disabled:bg-scrim/20"
                             >
                               {p.busy ? "In a game" : <><Swords className="size-3.5" /> Challenge</>}
                             </button>
@@ -251,7 +251,7 @@ export function PlayScreen({ table }: { table: number }) {
               <ol className="space-y-1.5">
                 {lobby!.wins.map((w, i) => (
                   <li key={w.table} className={`flex items-center gap-3 rounded-2xl px-3 py-2.5 ${w.table === table ? "bg-ink text-white" : "bg-white"}`}>
-                    <span className={`grid size-8 place-items-center rounded-full text-[13px] font-extrabold ${i === 0 ? "bg-amber-300 text-ink" : w.table === table ? "bg-white/15" : "bg-surface"}`}>
+                    <span className={`grid size-8 place-items-center rounded-full text-[13px] font-extrabold ${i === 0 ? "bg-amber-300 text-ink-text" : w.table === table ? "bg-white/15" : "bg-surface"}`}>
                       {i === 0 ? <Crown className="size-4" /> : i + 1}
                     </span>
                     <span className="flex-1 text-[14px] font-bold">Table {w.table}{w.table === table ? " (you)" : ""}</span>
@@ -303,7 +303,7 @@ function GameCard({ room, busy, act }: { room: RoomView; busy: boolean; act: (p:
   if (room.status === "waiting") {
     return (
       <section className="rounded-[28px] bg-surface p-5 text-center">
-        <Hourglass className="mx-auto size-9 animate-pulse text-ink/60" />
+        <Hourglass className="mx-auto size-9 animate-pulse text-ink-text/60" />
         <p className="mt-2 text-[18px] font-extrabold">
           {room.invited ? `Waiting for ${room.invited.name}â€¦` : "Waiting for someone to joinâ€¦"}
         </p>
@@ -432,7 +432,7 @@ function GamePreview({ kind }: { kind: GameKind }) {
   }
   if (kind === "dots") {
     return (
-      <div className="grid aspect-square w-full place-items-center rounded-2xl bg-white text-[26px] font-extrabold text-ink">
+      <div className="grid aspect-square w-full place-items-center rounded-2xl bg-white text-[26px] font-extrabold text-ink-text">
         ⊞
       </div>
     );
@@ -454,7 +454,7 @@ function PlayHero({ table, lobby, joined, name }: { table: number; lobby: LobbyV
   const center = !joined || !room ? (
     <Gamepad2 className="size-14 text-leaf-600" />
   ) : room.status === "waiting" ? (
-    <Hourglass className="size-12 animate-pulse text-ink/60" />
+    <Hourglass className="size-12 animate-pulse text-ink-text/60" />
   ) : room.status === "playing" ? (
     <span className="flex flex-col items-center gap-1">
       <SeatMark kind={room.kind} seat={room.turn} className="size-14" />
@@ -493,7 +493,7 @@ function PlayHero({ table, lobby, joined, name }: { table: number; lobby: LobbyV
 
       <div className="absolute inset-x-4 top-4 text-center min-[380px]:inset-x-5">
         <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">Table Games</h1>
-        <p className="text-[11.5px] font-medium text-ink/55">Table {table}{name ? ` Â· ${name}` : ""}</p>
+        <p className="text-[11.5px] font-medium text-ink-text/55">Table {table}{name ? ` Â· ${name}` : ""}</p>
       </div>
 
       <div className="absolute left-1/2 -translate-x-1/2" style={{ top: pctY(CHEF.top), width: pctX(CHEF.size), aspectRatio: "1" }}>
@@ -514,11 +514,11 @@ function PlayHero({ table, lobby, joined, name }: { table: number; lobby: LobbyV
           const mine = row.table === table;
           return (
             <li key={row.table} className="absolute" style={{ left: pctX(x), top: pctY(y) }}>
-              <span className={`absolute grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[12px] font-extrabold shadow-soft ${mine ? "bg-ink text-white" : "bg-white text-ink"}`}>
+              <span className={`absolute grid size-10 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full text-[12px] font-extrabold shadow-soft ${mine ? "bg-ink text-white" : "bg-white text-ink-text"}`}>
                 T{row.table}
                 {i === 0 && <Crown className="absolute -top-3 size-4 fill-amber-300 text-amber-500" />}
               </span>
-              <span className="absolute top-6 left-0 -translate-x-1/2 text-[11px] font-bold whitespace-nowrap text-ink/70">{row.wins} {row.wins === 1 ? "win" : "wins"}</span>
+              <span className="absolute top-6 left-0 -translate-x-1/2 text-[11px] font-bold whitespace-nowrap text-ink-text/70">{row.wins} {row.wins === 1 ? "win" : "wins"}</span>
             </li>
           );
         })}

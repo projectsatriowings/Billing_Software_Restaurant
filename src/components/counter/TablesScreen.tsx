@@ -171,11 +171,11 @@ export function TablesScreen() {
                   </span>
                 </button>
               </div>
-              <div className="rise flex shrink-0 items-start gap-3 rounded-[18px] bg-[#fff1ea] px-[18px] py-3 text-[12.5px] leading-snug font-medium text-ink/80">
+              <div className="rise flex shrink-0 items-start gap-3 rounded-[18px] bg-[#fff1ea] px-[18px] py-3 text-[12.5px] leading-snug font-medium text-ink-text/80">
                 <AlertTriangle className="mt-0.5 size-5 shrink-0 text-spice" />
                 <span>
-                  <b className="font-extrabold text-ink">Each QR has a secret code.</b> Typing a table number in the browser won&apos;t work — only the printed QR does. If a QR gets
-                  photographed or copied, press <b className="font-extrabold text-ink">New code</b>: the old one stops working at once, then print the new card.
+                  <b className="font-extrabold text-ink-text">Each QR has a secret code.</b> Typing a table number in the browser won&apos;t work — only the printed QR does. If a QR gets
+                  photographed or copied, press <b className="font-extrabold text-ink-text">New code</b>: the old one stops working at once, then print the new card.
                 </span>
               </div>
             </div>
@@ -333,7 +333,7 @@ function SampleCard({ restaurant }: { restaurant: string }) {
           <p className="mt-1.5 text-[11px] font-extrabold tracking-[0.2em]">{restaurant.toUpperCase()}</p>
           <p className="mt-3 text-[11px] font-extrabold tracking-[0.2em]">TABLE</p>
           <p className="text-[44px] leading-none font-extrabold">1</p>
-          <div className="mx-auto mt-3 grid size-[140px] place-items-center rounded-2xl border-[3px] border-ink">
+          <div className="mx-auto mt-3 grid size-[140px] place-items-center rounded-2xl border-[3px] border-ink-text">
             <QrCode className="size-[100px] text-[#c9c9c4]" strokeWidth={1.3} />
           </div>
           <p className="mt-2.5 text-[13px] font-extrabold">Scan to order</p>
@@ -444,7 +444,7 @@ function AddressCard({ v, post }: { v: TablesView; post: (p: Record<string, unkn
               <>
                 <br />
                 Use the shop Wi-Fi address:{" "}
-                <button type="button" onClick={() => save(lan, "QRs now use the shop Wi-Fi address — print all cards")} className="font-bold text-ink underline">
+                <button type="button" onClick={() => save(lan, "QRs now use the shop Wi-Fi address — print all cards")} className="font-bold text-ink-text underline">
                   {bare(lan)}
                 </button>
               </>
@@ -461,7 +461,7 @@ function AddressCard({ v, post }: { v: TablesView; post: (p: Record<string, unkn
             <>
               Testing in the shop without the internet?
               <br />
-              Use this laptop on the shop Wi-Fi: <span className="font-bold text-ink underline">{bare(lan)}</span>
+              Use this laptop on the shop Wi-Fi: <span className="font-bold text-ink-text underline">{bare(lan)}</span>
             </>
           )
         )}
@@ -522,7 +522,7 @@ function TableTile({ t, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && onPick()}
       aria-pressed={active}
       style={{ "--i": i } as CSSProperties}
-      className={`group rise lift relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-3xl bg-white p-3.5 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 2xl:gap-x-4 2xl:p-4 ${active ? "ring-[3px] ring-ink" : "hover:ring-2 hover:ring-line"}`}
+      className={`group rise lift relative grid cursor-pointer grid-cols-[auto_minmax(0,1fr)] gap-x-3 rounded-3xl bg-white p-3.5 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 2xl:gap-x-4 2xl:p-4 ${active ? "ring-[3px] ring-ink-text" : "hover:ring-2 hover:ring-line"}`}
     >
       <div className="relative size-[84px] shrink-0 rounded-2xl bg-white p-1.5 shadow-[0_0_0_1.5px_var(--color-line)] transition-transform duration-300 group-hover:scale-[1.04] group-hover:-rotate-2 2xl:size-[100px]">
         <QrSvg text={t.url} className="size-full" />
@@ -541,7 +541,7 @@ function TableTile({ t, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
         </div>
         <div className="mt-1.5 flex items-center gap-2 text-[12.5px] font-semibold text-muted">
           <span className="hidden 2xl:inline">Code</span>
-          <code title="Secret code in this table's QR" className="rounded-lg bg-surface px-2 py-0.5 font-mono text-[13px] font-bold tracking-wide text-ink">{t.code}</code>
+          <code title="Secret code in this table's QR" className="rounded-lg bg-surface px-2 py-0.5 font-mono text-[13px] font-bold tracking-wide text-ink-text">{t.code}</code>
         </div>
       </div>
       <p className={`col-span-2 mt-2.5 truncate text-[11.5px] font-semibold ${t.printedAt ? "text-muted" : "text-spice"}`}>
@@ -578,7 +578,7 @@ function TableTile({ t, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
           e.stopPropagation();
           onEdit();
         }}
-        className="absolute top-3.5 right-3.5 grid size-8 place-items-center rounded-full bg-surface text-ink/70 hover:bg-line hover:text-ink"
+        className="absolute top-3.5 right-3.5 grid size-8 place-items-center rounded-full bg-surface text-ink-text/70 hover:bg-line hover:text-ink-text"
       >
         <Pencil className="size-3.5" />
       </button>
@@ -615,7 +615,7 @@ function Preview({ d, style, onStyle, showWifi, onWifi, showSeats, onSeats, onPr
             type="button"
             aria-pressed={style === s.id}
             onClick={() => onStyle(s.id)}
-            className={`relative h-9 rounded-xl text-[12.5px] font-bold ${style === s.id ? "text-ink" : "text-muted hover:text-ink"}`}
+            className={`relative h-9 rounded-xl text-[12.5px] font-bold ${style === s.id ? "text-ink-text" : "text-muted hover:text-ink-text"}`}
           >
             {style === s.id && <motion.span layoutId="card-style-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-xl bg-white shadow-soft" />}
             <span className="relative">{s.label}</span>
@@ -643,7 +643,7 @@ function Preview({ d, style, onStyle, showWifi, onWifi, showSeats, onSeats, onPr
         >
           <Download className="size-4" /> Download QR
         </button>
-        <button type="button" onClick={onPrint} className="flex h-12 items-center justify-center gap-2 rounded-full bg-leaf-500 text-[14px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_rgb(127_165_58/0.4)]">
+        <button type="button" onClick={onPrint} className="flex h-12 items-center justify-center gap-2 rounded-full bg-leaf-500 text-[14px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_40%,transparent)]">
           <Printer className="size-4" /> Print this card
         </button>
       </div>
@@ -683,7 +683,7 @@ function DialogShell({ children, onClose }: { children: ReactNode; onClose: () =
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-6 backdrop-blur-[2px] print:hidden"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim/40 p-6 backdrop-blur-[2px] print:hidden"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 8 }} role="dialog" aria-modal="true" className="w-[420px] max-w-full rounded-3xl bg-white p-6 shadow-lift">

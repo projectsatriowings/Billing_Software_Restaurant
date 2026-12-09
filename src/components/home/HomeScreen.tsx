@@ -117,8 +117,8 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
           <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true">
             <defs>
               <linearGradient id="homeHeroG" x1="0" y1="0" x2="0.35" y2="1">
-                <stop offset="0" stopColor="#EAF4DC" />
-                <stop offset="1" stopColor="#CFE5B4" />
+                <stop offset="0" style={{ stopColor: "var(--color-hero-top)" }} />
+                <stop offset="1" style={{ stopColor: "var(--color-hero-bottom)" }} />
               </linearGradient>
               <clipPath id="homeHeroClip">
                 <path d={HERO_PATH} />
@@ -149,7 +149,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
             </div>
             <div className="text-center whitespace-nowrap">
               <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">{shopName}</h1>
-              <p className="text-[11.5px] font-medium text-ink/55">Table {table} · Dine-in</p>
+              <p className="text-[11.5px] font-medium text-ink-text/55">Table {table} · Dine-in</p>
             </div>
             <div className="pointer-events-auto flex justify-self-end gap-2">
               <RoundButton label="Search the menu" onClick={() => setSearchOpen((o) => !o)}>
@@ -177,7 +177,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
           {/* greeting */}
           <div className="pointer-events-none absolute inset-x-0 text-center" style={{ top: pctY(82) }}>
             <p className="text-[20px] leading-tight font-extrabold tracking-tight">What are you craving?</p>
-            <p className="mt-1 text-[11.5px] font-medium text-ink/50">Swipe the curve to explore ↺ ↻</p>
+            <p className="mt-1 text-[11.5px] font-medium text-ink-text/50">Swipe the curve to explore ↺ ↻</p>
           </div>
         </header>
 
@@ -237,7 +237,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
               className="flex shrink-0 items-center gap-2 rounded-full bg-surface py-1.5 pr-1.5 pl-3 text-[12px] font-bold text-veg"
             >
               Veg
-              <span className={`relative h-[18px] w-8 rounded-full transition-colors ${vegOnly ? "bg-veg" : "bg-ink/15"}`}>
+              <span className={`relative h-[18px] w-8 rounded-full transition-colors ${vegOnly ? "bg-veg" : "bg-scrim/15"}`}>
                 <span className={`absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-[left] ${vegOnly ? "left-4" : "left-0.5"}`} />
               </span>
             </button>
@@ -306,7 +306,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
               exit={{ y: -10, opacity: 0 }}
               className="flex items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2 text-[13px] font-semibold text-white shadow-nav"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-white text-ink">
+              <span className="grid size-8 place-items-center rounded-full bg-white text-ink-text">
                 <BellRing className="size-4" />
               </span>
               {toast}
@@ -340,7 +340,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="relative grid size-11 place-items-center rounded-full bg-white text-ink shadow-soft transition active:scale-95"
+      className="relative grid size-11 place-items-center rounded-full bg-white text-ink-text shadow-soft transition active:scale-95"
     >
       {children}
     </button>

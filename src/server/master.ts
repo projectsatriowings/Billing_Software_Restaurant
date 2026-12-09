@@ -79,7 +79,7 @@ CREATE TABLE IF NOT EXISTS plans (
   monthly_price       integer NOT NULL CHECK (monthly_price >= 0),
   yearly_price        integer NOT NULL CHECK (yearly_price >= 0),
   summary             text NOT NULL DEFAULT '',
-  badge_cls           text NOT NULL DEFAULT 'bg-surface text-ink',
+  badge_cls           text NOT NULL DEFAULT 'bg-surface text-ink-text',
   position            integer NOT NULL DEFAULT 0,
   razorpay_monthly_id text,
   razorpay_yearly_id  text,

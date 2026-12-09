@@ -80,6 +80,7 @@ const STEPS: Step[] = [
 const PAD = 8; // space around the highlighted element
 const GAP = 16; // space between it and the tip
 const TIP_W = 400;
+const EASE = [0.22, 1, 0.36, 1] as const;
 
 type Rect = { left: number; top: number; width: number; height: number };
 
@@ -93,7 +94,7 @@ export function GuideTour() {
   const pathname = usePathname();
   const [step, setStep] = useState<number | null>(null);
   // the highlighted element, tagged with its step so an old step's spot never shows on the next one
-  const [found, setFound] = useState<{ step: number; rect: Rect } | null>(null);
+  const [found, setFound] = useState<{ step: number; rect: Rect | null } | null>(null);
   const [tipH, setTipH] = useState(260);
   const [view, setView] = useState({ w: 1280, h: 800 });
   const keyRef = useRef<string | null>(null);
@@ -129,41 +130,47 @@ export function GuideTour() {
 
   const current = step === null ? null : STEPS[step];
 
-  // open the step's page
+  // open the step's page — after the old tip has faded and the spot has closed, so the switch happens under the dim
   useEffect(() => {
-    if (current && here !== current.path) router.push(prefix + current.path);
+    if (!current || here === current.path) return;
+    const id = setTimeout(() => router.push(prefix + current.path), 280);
+    return () => clearTimeout(id);
   }, [current, here, prefix, router]);
 
-  // find the element to point at (pages load their data first) and follow it as the window changes
+  // Find the element to point at. Pages load their data and slide in first, so the spot only moves
+  // once the element has stopped moving (same place on a few checks in a row) — no jumping mid-slide.
   useEffect(() => {
     if (!current || step === null) return;
-    let el: Element | null = null;
     let tries = 0;
     let scrolled = false;
+    let lastKey = "";
+    let same = 0;
     const measure = () => {
-      setView({ w: window.innerWidth, h: window.innerHeight });
-      el = here === current.path ? document.querySelector(`[data-tour="${current.target}"]`) : null;
+      setView((v) => (v.w === window.innerWidth && v.h === window.innerHeight ? v : { w: window.innerWidth, h: window.innerHeight }));
+      const el = here === current.path ? document.querySelector(`[data-tour="${current.target}"]`) : null;
       if (!el) {
         tries++;
-        if (tries > 25) setFound(null); // not there (yet): the tip shows in the middle
+        // not there after a while: the tip shows in the middle of the screen instead
+        if (tries > 40) setFound((prev) => (prev?.step === step && !prev.rect ? prev : { step, rect: null }));
         return;
       }
       if (!scrolled) {
-        el.scrollIntoView({ block: "nearest", inline: "nearest" });
+        el.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "smooth" });
         scrolled = true;
       }
-      const r = el.getBoundingClientRect();
+      const b = el.getBoundingClientRect();
+      const r = { left: Math.round(b.left), top: Math.round(b.top), width: Math.round(b.width), height: Math.round(b.height) };
+      const key = `${r.left},${r.top},${r.width},${r.height}`;
+      same = key === lastKey ? same + 1 : 0;
+      lastKey = key;
+      if (same < 2) return; // still sliding in or scrolling
       setFound((prev) =>
-        prev && prev.step === step && prev.rect.left === r.left && prev.rect.top === r.top && prev.rect.width === r.width && prev.rect.height === r.height
-          ? prev
-          : { step, rect: { left: r.left, top: r.top, width: r.width, height: r.height } },
+        prev?.step === step && prev.rect && `${prev.rect.left},${prev.rect.top},${prev.rect.width},${prev.rect.height}` === key ? prev : { step, rect: r },
       );
     };
-    const first = setTimeout(measure, 0);
-    const timer = setInterval(measure, 150);
+    const timer = setInterval(measure, 90);
     window.addEventListener("resize", measure);
     return () => {
-      clearTimeout(first);
       clearInterval(timer);
       window.removeEventListener("resize", measure);
     };
@@ -189,86 +196,115 @@ export function GuideTour() {
     return () => window.removeEventListener("keydown", onKey);
   }, [step, finish]);
 
-  if (step === null || !current) return null;
   const last = step === STEPS.length - 1;
-  const rect = found?.step === step ? found.rect : null;
-  const hole = rect && { left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 };
-  const tip = placeTip(hole, tipH, view);
+  // Between steps the spot closes (the whole page dims) while the next page loads and slides in.
+  // Once the next button has settled, the spot opens right on it and the tip fades in beside it —
+  // nothing slides across the screen or pops in early.
+  const ready = step !== null && found?.step === step;
+  const rect = found?.rect ?? null; // until the new step is ready: the previous step's spot
+  const opened = ready && rect !== null;
+  const cx = rect ? rect.left + rect.width / 2 : view.w / 2;
+  const cy = rect ? rect.top + rect.height / 2 : view.h / 2;
+  const hole = rect ? { left: rect.left - PAD, top: rect.top - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2 } : null;
+  const spotAnim =
+    opened && hole
+      ? { left: [cx, hole.left], top: [cy, hole.top], width: [0, hole.width], height: [0, hole.height] }
+      : { left: cx, top: cy, width: 0, height: 0 };
+  const tip = placeTip(opened ? hole : null, tipH, view);
 
   return (
-    <div className="fixed inset-0 z-[60] print:hidden" role="dialog" aria-modal="true" aria-label={`Guide: ${current.title}`}>
-      {/* the page stays visible but can't be clicked while the guide is open */}
-      {hole ? (
+    <AnimatePresence>
+      {step !== null && current && (
         <motion.div
-          initial={false}
-          animate={hole}
-          transition={{ type: "spring", stiffness: 260, damping: 32 }}
-          className="pointer-events-none absolute rounded-[18px] shadow-[0_0_0_4px_var(--color-leaf-500),0_0_0_9999px_rgb(20_20_20/0.58)]"
-        />
-      ) : (
-        <div className="absolute inset-0 bg-ink/58" />
-      )}
-      <div className="absolute inset-0" />
-
-      <AnimatePresence mode="wait">
-        <motion.div
-          key={step}
-          ref={setTipEl}
-          initial={{ opacity: 0, y: 8, scale: 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          exit={{ opacity: 0, y: -4 }}
-          transition={{ duration: 0.22 }}
-          style={{ left: tip.left, top: tip.top, width: TIP_W }}
-          className="absolute rounded-[26px] bg-white px-6 pt-5 pb-5 text-ink shadow-[0_30px_80px_rgb(0_0_0/0.28)]"
+          key="guide"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3, ease: "easeOut" }}
+          className="fixed inset-0 z-[60] print:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Guide: ${current.title}`}
         >
-          <div className="flex items-center justify-between gap-3">
-            <span className="rounded-full bg-leaf-50 px-2.5 py-1 text-[12px] font-extrabold text-leaf-600">
-              Step {step + 1} of {STEPS.length} · {current.page}
-            </span>
-            <button type="button" onClick={finish} aria-label="Close the guide" className="grid size-8 place-items-center rounded-full bg-surface hover:bg-line">
-              <X className="size-4" />
-            </button>
-          </div>
-          <h2 className="mt-2.5 text-[20px] leading-tight font-extrabold tracking-tight">{current.title}</h2>
-          <p className="mt-1.5 text-[14px] leading-relaxed font-semibold text-ink/65">{current.body}</p>
-          {current.points && (
-            <ul className="mt-3 space-y-1.5">
-              {current.points.map((p, i) => (
-                <li key={p} className="flex items-start gap-2.5 text-[13px] font-bold">
-                  <span className="grid size-5 shrink-0 place-items-center rounded-full bg-leaf-50 text-[11px] font-extrabold text-leaf-600">{i + 1}</span>
-                  <span className="pt-px">{p}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="mt-4 flex items-center gap-2">
-            <div className="flex flex-1 gap-1" aria-hidden="true">
-              {STEPS.map((_, i) => (
-                <span key={i} className={`h-2 rounded-full transition-all ${i === step ? "w-5 bg-leaf-500" : i < step ? "w-2 bg-leaf-300" : "w-2 bg-line"}`} />
-              ))}
-            </div>
-            {!last && (
-              <button type="button" onClick={finish} className="px-2 text-[13px] font-extrabold text-muted hover:text-ink">
-                Skip tour
-              </button>
+          {/* one spot for the whole tour: it dims everything around it, closes between steps and opens on the next button */}
+          <motion.div
+            initial={{ left: view.w / 2, top: view.h / 2, width: 0, height: 0 }}
+            animate={spotAnim}
+            transition={opened ? { duration: 0.5, ease: EASE } : { duration: 0.28, ease: [0.4, 0, 1, 1] }}
+            className="pointer-events-none absolute rounded-[18px] shadow-[0_0_0_9999px_rgb(20_20_20/0.58)]"
+          >
+            <motion.span
+              initial={{ opacity: 0 }}
+              animate={{ opacity: opened ? 1 : 0 }}
+              transition={{ duration: opened ? 0.35 : 0.15, delay: opened ? 0.15 : 0 }}
+              className="absolute inset-0 rounded-[18px] shadow-[0_0_0_4px_var(--color-leaf-500)]"
+            />
+          </motion.div>
+          {/* the page stays visible but can't be clicked while the guide is open */}
+          <div className="absolute inset-0" />
+
+          <AnimatePresence mode="wait">
+            {ready && (
+              <motion.div
+                key={step}
+                ref={setTipEl}
+                initial={{ opacity: 0, y: 10, scale: 0.97 }}
+                animate={{ opacity: 1, y: 0, scale: 1, transition: { duration: 0.35, ease: EASE, delay: 0.2 } }}
+                exit={{ opacity: 0, scale: 0.98, transition: { duration: 0.15, ease: "easeIn" } }}
+                style={{ left: tip.left, top: tip.top, width: TIP_W }}
+                className="absolute rounded-[26px] bg-white px-6 pt-5 pb-5 text-ink-text shadow-[0_30px_80px_rgb(0_0_0/0.28)]"
+              >
+                <div className="flex items-center justify-between gap-3">
+                  <span className="rounded-full bg-leaf-50 px-2.5 py-1 text-[12px] font-extrabold text-leaf-600">
+                    Step {step + 1} of {STEPS.length} · {current.page}
+                  </span>
+                  <button type="button" onClick={finish} aria-label="Close the guide" className="grid size-8 place-items-center rounded-full bg-surface hover:bg-line">
+                    <X className="size-4" />
+                  </button>
+                </div>
+                <h2 className="mt-2.5 text-[20px] leading-tight font-extrabold tracking-tight">{current.title}</h2>
+                <p className="mt-1.5 text-[14px] leading-relaxed font-semibold text-ink-text/65">{current.body}</p>
+                {current.points && (
+                  <ul className="mt-3 space-y-1.5">
+                    {current.points.map((p, i) => (
+                      <li key={p} className="flex items-start gap-2.5 text-[13px] font-bold">
+                        <span className="grid size-5 shrink-0 place-items-center rounded-full bg-leaf-50 text-[11px] font-extrabold text-leaf-600">{i + 1}</span>
+                        <span className="pt-px">{p}</span>
+                      </li>
+                    ))}
+                  </ul>
+              )}
+              <div className="mt-4 flex items-center gap-2">
+                <div className="flex flex-1 gap-1" aria-hidden="true">
+                  {STEPS.map((_, i) => (
+                    <span key={i} className={`h-2 rounded-full transition-all ${i === step ? "w-5 bg-leaf-500" : i < step ? "w-2 bg-leaf-300" : "w-2 bg-line"}`} />
+                  ))}
+                </div>
+                {!last && (
+                  <button type="button" onClick={finish} className="px-2 text-[13px] font-extrabold text-muted hover:text-ink-text">
+                    Skip tour
+                  </button>
+                )}
+                {step > 0 && (
+                  <button type="button" onClick={() => setStep(step - 1)} className="h-10 rounded-full bg-surface px-4 text-[14px] font-extrabold hover:bg-line">
+                    Back
+                  </button>
+                )}
+                <button
+                  type="button"
+                  autoFocus
+                  onClick={() => (last ? finish() : setStep(step + 1))}
+                  className="h-10 rounded-full bg-ink px-5 text-[14px] font-extrabold text-white hover:bg-ink-soft"
+                >
+                  {last ? "Finish" : "Next"}
+                </button>
+              </div>
+            </motion.div>
             )}
-            {step > 0 && (
-              <button type="button" onClick={() => setStep(step - 1)} className="h-10 rounded-full bg-surface px-4 text-[14px] font-extrabold hover:bg-line">
-                Back
-              </button>
-            )}
-            <button
-              type="button"
-              autoFocus
-              onClick={() => (last ? finish() : setStep(step + 1))}
-              className="h-10 rounded-full bg-ink px-5 text-[14px] font-extrabold text-white hover:bg-ink-soft"
-            >
-              {last ? "Finish" : "Next"}
-            </button>
-          </div>
+          </AnimatePresence>
         </motion.div>
-      </AnimatePresence>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }
 

@@ -8,7 +8,7 @@ import { THERMAL_BILL_CSS, thermalBillHtml, type ThermalBillData } from "@/lib/t
  */
 export function ThermalBillPreview({ bill }: { bill: ThermalBillData }) {
   return (
-    <div className="mx-auto w-full max-w-[340px] rounded-xl border border-ink/10 bg-white px-4 py-5 shadow-soft">
+    <div className="mx-auto w-full max-w-[340px] rounded-xl border border-ink-text/10 bg-white px-4 py-5 shadow-soft">
       <style>{THERMAL_BILL_CSS}</style>
       {/* every text value in the bill is escaped by thermalBillHtml */}
       <div dangerouslySetInnerHTML={{ __html: thermalBillHtml(bill) }} />

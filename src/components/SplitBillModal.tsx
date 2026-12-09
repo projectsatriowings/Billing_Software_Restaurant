@@ -59,9 +59,9 @@ export function SplitBillModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4 backdrop-blur-xs" onClick={onClose}>
       <div
-        className="flex max-h-[88dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl bg-white text-ink shadow-lift"
+        className="flex max-h-[88dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl bg-white text-ink-text shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
@@ -78,14 +78,14 @@ export function SplitBillModal({
           <button
             type="button"
             onClick={() => setMode("equal")}
-            className={`h-9 flex-1 rounded-xl text-[12.5px] font-extrabold ${mode === "equal" ? "bg-ink text-white" : "text-ink/70"}`}
+            className={`h-9 flex-1 rounded-xl text-[12.5px] font-extrabold ${mode === "equal" ? "bg-ink text-white" : "text-ink-text/70"}`}
           >
             Split Equally
           </button>
           <button
             type="button"
             onClick={() => setMode("items")}
-            className={`h-9 flex-1 rounded-xl text-[12.5px] font-extrabold ${mode === "items" ? "bg-ink text-white" : "text-ink/70"}`}
+            className={`h-9 flex-1 rounded-xl text-[12.5px] font-extrabold ${mode === "items" ? "bg-ink text-white" : "text-ink-text/70"}`}
           >
             Split by Items
           </button>
@@ -123,7 +123,7 @@ export function SplitBillModal({
                     key={n}
                     type="button"
                     onClick={() => setWays(n)}
-                    className={`rounded-full px-3 py-1 text-[12px] font-bold ${ways === n ? "bg-leaf-500 text-white" : "bg-surface text-ink/70"}`}
+                    className={`rounded-full px-3 py-1 text-[12px] font-bold ${ways === n ? "bg-leaf-500 text-white" : "bg-surface text-ink-text/70"}`}
                   >
                     {n}×
                   </button>
@@ -131,7 +131,7 @@ export function SplitBillModal({
               </div>
               <div className="mt-5 rounded-2xl bg-leaf-50 p-4">
                 <p className="text-[12px] font-bold text-leaf-600">Each person pays</p>
-                <p className="mt-1 text-[28px] font-extrabold tracking-tight text-ink">{formatINR(perPerson)}</p>
+                <p className="mt-1 text-[28px] font-extrabold tracking-tight text-ink-text">{formatINR(perPerson)}</p>
               </div>
             </div>
           ) : (
@@ -170,11 +170,11 @@ export function SplitBillModal({
                 })}
               </ul>
               <div className="mt-4 space-y-1 rounded-2xl bg-leaf-50 p-3.5 text-[12.5px]">
-                <div className="flex justify-between font-semibold text-ink/70">
+                <div className="flex justify-between font-semibold text-ink-text/70">
                   <span>Selected items + tax/service</span>
                   <span>{formatINR(pickedShare.total)}</span>
                 </div>
-                <div className="flex justify-between font-extrabold text-ink">
+                <div className="flex justify-between font-extrabold text-ink-text">
                   <span>Remaining balance</span>
                   <span>{formatINR(Math.max(0, Math.round((grandTotal - pickedShare.total) * 100) / 100))}</span>
                 </div>

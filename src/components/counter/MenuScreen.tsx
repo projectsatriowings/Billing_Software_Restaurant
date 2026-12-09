@@ -159,7 +159,7 @@ export function MenuScreen() {
                     type="button"
                     aria-pressed={filter === f.id}
                     onClick={() => setFilter(f.id)}
-                    className={`relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold whitespace-nowrap 2xl:px-4 2xl:text-[12.5px] ${filter === f.id ? "text-ink" : "text-ink/55 hover:text-ink"}`}
+                    className={`relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold whitespace-nowrap 2xl:px-4 2xl:text-[12.5px] ${filter === f.id ? "text-ink-text" : "text-ink-text/55 hover:text-ink-text"}`}
                   >
                     {filter === f.id && <motion.span layoutId="menu-filter-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-full bg-white shadow-soft" />}
                     <span className="relative flex items-center gap-1.5">
@@ -309,7 +309,7 @@ function Fact({ icon, label, value, bg, onClick }: { icon: ReactNode; label: str
         {icon}
       </span>
       <span className="min-w-0">
-        <small className="block truncate text-[12px] font-semibold text-ink/60">{label}</small>
+        <small className="block truncate text-[12px] font-semibold text-ink-text/60">{label}</small>
         <b className="text-[22px] leading-tight font-extrabold">
           <CountUp value={value} />
         </b>
@@ -338,7 +338,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
     <div style={{ "--i": 2 } as CSSProperties} className="rise flex shrink-0 items-center gap-2">
       <div className="-m-1.5 flex min-w-0 items-center gap-2 overflow-x-auto p-1.5 [scrollbar-width:none]">
         <button type="button" onClick={() => onPick("all")} className={`${chip} pr-2 pl-4 ${active === "all" ? "bg-ink text-white" : "bg-white hover:bg-leaf-50"}`}>
-          All <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${active === "all" ? "bg-white/15" : "bg-surface text-ink/60"}`}>{all.length}</em>
+          All <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${active === "all" ? "bg-white/15" : "bg-surface text-ink-text/60"}`}>{all.length}</em>
         </button>
         {ids.map((id) => {
           const c = byId.get(id);
@@ -369,7 +369,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
             >
               <button type="button" onClick={() => onPick(id)} className="flex items-center gap-2">
                 {c.name}
-                <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${on ? "bg-white/15" : "bg-surface text-ink/60"}`}>{count(id)}</em>
+                <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${on ? "bg-white/15" : "bg-surface text-ink-text/60"}`}>{count(id)}</em>
               </button>
               {on && (
                 <button type="button" aria-label={`Edit the ${c.name} category`} onClick={() => onEdit(id)} className="grid size-7 place-items-center rounded-full bg-white/15 hover:bg-white/25">
@@ -379,7 +379,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
             </div>
           );
         })}
-        <button type="button" onClick={onAdd} data-tour="add-category" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
+        <button type="button" onClick={onAdd} data-tour="add-category" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink-text/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
           <Plus className="size-3.5" /> Category
         </button>
       </div>
@@ -419,12 +419,12 @@ function DishTile({ d, i, active, soldOut, onPick, onSoldOut }: { d: Dish; i: nu
       onClick={onPick}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && onPick()}
       style={{ "--i": i } as CSSProperties}
-      className={`group rise lift flex cursor-pointer flex-col rounded-3xl bg-white p-2 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 ${active ? "ring-[3px] ring-ink" : "hover:ring-2 hover:ring-line"}`}
+      className={`group rise lift flex cursor-pointer flex-col rounded-3xl bg-white p-2 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 ${active ? "ring-[3px] ring-ink-text" : "hover:ring-2 hover:ring-line"}`}
     >
       <div className={`relative aspect-[3/2] overflow-hidden rounded-[18px] bg-leaf-50 ${soldOut || d.hidden ? "grayscale-[.85]" : ""}`}>
         <Image src={d.image} alt="" fill sizes="(min-width: 1536px) 240px, 220px" unoptimized={d.image.startsWith("/api/")} className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]" />
         {d.bestseller && <span className="absolute top-2 left-2 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#a56d0a]">★ Bestseller</span>}
-        <span className="absolute top-2 right-2 grid size-[30px] place-items-center rounded-full bg-white text-ink/75 opacity-80 transition duration-300 group-hover:scale-110 group-hover:bg-ink group-hover:text-white group-hover:opacity-100">
+        <span className="absolute top-2 right-2 grid size-[30px] place-items-center rounded-full bg-white text-ink-text/75 opacity-80 transition duration-300 group-hover:scale-110 group-hover:bg-ink group-hover:text-white group-hover:opacity-100">
           <Pencil className="size-3.5" />
         </span>
         {d.hidden ? (
@@ -443,11 +443,11 @@ function DishTile({ d, i, active, soldOut, onPick, onSoldOut }: { d: Dish; i: nu
         <small className="mt-0.5 truncate text-[11.5px] font-semibold text-muted">{d.note || "—"}</small>
         <div className="mt-2 flex items-center gap-2">
           <span className="text-[17px] font-extrabold">₹{d.price}</span>
-          <span className="ml-auto flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink/60">
+          <span className="ml-auto flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink-text/60">
             <Clock className="size-3" /> {d.prep} min
           </span>
         </div>
-        <div className="mt-2.5 flex items-center border-t border-line pt-2 text-[12px] font-bold text-ink/70">
+        <div className="mt-2.5 flex items-center border-t border-line pt-2 text-[12px] font-bold text-ink-text/70">
           Sold out today
           <Switch
             on={soldOut}
@@ -668,7 +668,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                   type="button"
                   aria-pressed={d.isVeg === veg}
                   onClick={() => set("isVeg", veg)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-bold ${d.isVeg === veg ? "bg-white text-ink shadow-soft" : "text-ink/55"}`}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-bold ${d.isVeg === veg ? "bg-white text-ink-text shadow-soft" : "text-ink-text/55"}`}
                 >
                   <VegMark veg={veg} /> {veg ? "Veg" : "Non-veg"}
                 </button>
@@ -697,7 +697,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                 type="button"
                 aria-pressed={d.spice === i}
                 onClick={() => set("spice", i)}
-                className={`flex-1 rounded-[10px] text-[12.5px] font-bold ${d.spice === i ? "bg-white text-ink shadow-soft" : "text-ink/55"}`}
+                className={`flex-1 rounded-[10px] text-[12.5px] font-bold ${d.spice === i ? "bg-white text-ink-text shadow-soft" : "text-ink-text/55"}`}
               >
                 {s}
               </button>
@@ -717,8 +717,8 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
       <div className="border-t border-line px-5 pt-3 pb-4">
         {confirmDelete && dish ? (
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 text-[12.5px] leading-snug font-semibold text-ink/75">
-              Delete <b className="font-extrabold text-ink">{dish.name}</b>? Guests won&apos;t see it; old bills keep it.
+            <span className="min-w-0 flex-1 text-[12.5px] leading-snug font-semibold text-ink-text/75">
+              Delete <b className="font-extrabold text-ink-text">{dish.name}</b>? Guests won&apos;t see it; old bills keep it.
             </span>
             <button type="button" onClick={() => setConfirmDelete(false)} className="h-10 rounded-full bg-surface px-4 text-[13px] font-bold">
               Cancel
@@ -740,7 +740,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
         ) : (
           <div className="flex items-center gap-2.5">
             {isNew ? (
-              <button type="button" onClick={onCancelNew} className="h-[46px] rounded-full px-4 text-[13.5px] font-bold text-ink/70 hover:bg-surface">
+              <button type="button" onClick={onCancelNew} className="h-[46px] rounded-full px-4 text-[13.5px] font-bold text-ink-text/70 hover:bg-surface">
                 Cancel
               </button>
             ) : (
@@ -777,7 +777,7 @@ function DialogShell({ children, onClose }: { children: ReactNode; onClose: () =
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim/40 p-6 backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 8 }} role="dialog" aria-modal="true" className="w-[440px] max-w-full rounded-3xl bg-white p-6 shadow-lift">
@@ -831,7 +831,7 @@ function CategoryDialog({ v, cat, onSave, onDelete, onCancel }: {
                 type="button"
                 aria-pressed={station === s.id}
                 onClick={() => setStation(s.id)}
-                className={`h-10 rounded-xl text-[12.5px] font-bold ${station === s.id ? "bg-ink text-white" : "bg-surface text-ink/70 hover:bg-line"}`}
+                className={`h-10 rounded-xl text-[12.5px] font-bold ${station === s.id ? "bg-ink text-white" : "bg-surface text-ink-text/70 hover:bg-line"}`}
               >
                 {s.name}
               </button>

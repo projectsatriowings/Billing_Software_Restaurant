@@ -193,7 +193,7 @@ export function TakeawayScreen() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setCat(c.id)}
-                      className={`relative h-11 shrink-0 rounded-full px-4 text-[13px] font-extrabold whitespace-nowrap ${active ? "text-white" : "bg-white text-ink/75 shadow-soft hover:text-ink"}`}
+                      className={`relative h-11 shrink-0 rounded-full px-4 text-[13px] font-extrabold whitespace-nowrap ${active ? "text-white" : "bg-white text-ink-text/75 shadow-soft hover:text-ink-text"}`}
                     >
                       {active && <motion.span layoutId="takeaway-cat" transition={{ type: "spring", stiffness: 480, damping: 36 }} className="absolute inset-0 rounded-full bg-ink" />}
                       <span className="relative">{c.name}</span>
@@ -297,7 +297,7 @@ export function TakeawayScreen() {
                     type="button"
                     aria-pressed={method === m.id}
                     onClick={() => setMethod(m.id)}
-                    className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink" : "text-white/80 hover:bg-white/10"}`}
+                    className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink-text" : "text-white/80 hover:bg-white/10"}`}
                   >
                     {method === m.id && <motion.span layoutId="takeaway-method" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-[11px] bg-white" />}
                     <span className="relative">{m.label}</span>
@@ -308,7 +308,7 @@ export function TakeawayScreen() {
                 type="button"
                 disabled={busy || items === 0 || Boolean(blocked) || methods.length === 0}
                 onClick={() => (upiQr ? setUpiOpen(true) : posReady ? setPosOpen(true) : void place())}
-                className="relative mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-leaf-500 text-[14.5px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_rgb(127_165_58/0.45)] disabled:opacity-50 disabled:hover:bg-leaf-500 disabled:hover:shadow-none"
+                className="relative mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-leaf-500 text-[14.5px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_45%,transparent)] disabled:opacity-50 disabled:hover:bg-leaf-500 disabled:hover:shadow-none"
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" strokeWidth={3} />}
                 {items
@@ -392,7 +392,7 @@ function Field({ icon, value, onChange, placeholder, max, tel }: {
         aria-label={placeholder}
         maxLength={max}
         inputMode={tel ? "tel" : undefined}
-        className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-muted"
+        className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink-text outline-none placeholder:text-muted"
       />
     </label>
   );

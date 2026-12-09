@@ -47,11 +47,11 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
   }, []);
 
   return (
-    <aside className="relative flex w-full shrink-0 flex-row items-center justify-between gap-2 overflow-hidden bg-gradient-to-b from-[#262626] to-ink px-3.5 py-3 text-white md:w-[190px] md:flex-col md:items-stretch md:justify-start md:rounded-r-[28px] md:pt-8 md:pb-5 print:hidden">
+    <aside className="relative flex w-full shrink-0 flex-row items-center justify-between gap-2 overflow-hidden bg-gradient-to-b from-ink-top to-ink px-3.5 py-3 text-white md:w-[190px] md:flex-col md:items-stretch md:justify-start md:rounded-r-[28px] md:pt-8 md:pb-5 print:hidden">
       <span aria-hidden="true" className="hidden md:block absolute bottom-40 -left-10 size-56 rounded-full bg-white/[.04]" />
       <span aria-hidden="true" className="hidden md:block absolute -top-16 -right-16 size-40 rounded-full bg-leaf-500/10 blur-2xl" />
       <motion.div initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }} className="flex items-center gap-2 md:mb-10 md:block md:text-center">
-        <svg className="size-8 text-[#9fd35a] drop-shadow-[0_6px_14px_rgb(159_211_90/0.35)] md:mx-auto md:mb-2 md:size-[52px]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
+        <svg className="size-8 text-leaf-400 drop-shadow-[0_6px_14px_color-mix(in_srgb,var(--color-leaf-400)_35%,transparent)] md:mx-auto md:mb-2 md:size-[52px]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
           <path d="M6 34h36" />
           <path d="M10 34a14 14 0 0 1 28 0" />
           <path d="M24 14v-4M21 10h6" />
@@ -71,7 +71,7 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
               <Link
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`group relative flex h-[46px] items-center gap-3.5 rounded-[14px] px-4 ${active ? "font-bold text-white" : "text-white/75 hover:bg-white/[.07] hover:text-white"}`}
+                className={`group relative flex h-[46px] items-center gap-3.5 rounded-[14px] px-4 ${active ? "font-bold text-white [--color-white:var(--color-on-leaf)]" : "text-white/75 hover:bg-white/[.07] hover:text-white"}`}
               >
                 {active && (
                   <motion.span
@@ -89,8 +89,8 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
       </nav>
 
       <div className="relative hidden rounded-[20px] border border-white/10 bg-white/[.08] p-4 text-center md:mt-auto md:block">
-        <span className="mx-auto mb-2 flex w-fit items-center gap-1.5 rounded-full bg-leaf-500/15 px-2.5 py-1 text-[10.5px] font-bold text-[#b6e07a]">
-          <i className="size-1.5 animate-pulse-dot rounded-full bg-[#9fd35a]" /> Live
+        <span className="mx-auto mb-2 flex w-fit items-center gap-1.5 rounded-full bg-leaf-500/15 px-2.5 py-1 text-[10.5px] font-bold text-leaf-250">
+          <i className="size-1.5 animate-pulse-dot rounded-full bg-leaf-400" /> Live
         </span>
         <b className="block text-[13.5px] font-extrabold">Signed in as staff</b>
         <small className="mt-0.5 mb-3 block text-[11px] font-semibold text-white/60">Counter · this device</small>
@@ -112,7 +112,7 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
               await fetch("/api/staff", { method: "DELETE" });
               onSignedOut();
             }}
-            className="flex h-9 items-center gap-1.5 rounded-full bg-leaf-500 px-3 text-[11.5px] font-bold whitespace-nowrap hover:bg-leaf-600 hover:shadow-[0_6px_16px_rgb(127_165_58/0.4)] disabled:opacity-60"
+            className="flex h-9 items-center gap-1.5 rounded-full bg-leaf-500 px-3 text-[11.5px] font-bold whitespace-nowrap hover:bg-leaf-600 hover:shadow-[0_6px_16px_color-mix(in_srgb,var(--color-leaf-500)_40%,transparent)] disabled:opacity-60"
           >
             <LogOut className="size-3.5" /> {leaving ? "Signing out…" : "Sign out"}
           </button>

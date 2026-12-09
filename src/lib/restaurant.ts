@@ -17,6 +17,8 @@ export interface ShopReceiptSettings {
   logo?: string;
   /** primary accent color (#RRGGBB) — suggested from the shop logo */
   themeColor?: string;
+  /** dark colour (#RRGGBB) used instead of black: sidebar, dark buttons, text */
+  darkColor?: string;
 }
 
 const LOGO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
@@ -63,6 +65,7 @@ export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> |
     serviceChargePct: clampPct(sc, 25, DEFAULT_RECEIPT_SETTINGS.serviceChargePct),
     ...(typeof override?.logo === "string" && LOGO_RE.test(override.logo) ? { logo: override.logo } : {}),
     ...(typeof override?.themeColor === "string" && HEX_RE.test(override.themeColor.trim()) ? { themeColor: override.themeColor.trim().toLowerCase() } : {}),
+    ...(typeof override?.darkColor === "string" && HEX_RE.test(override.darkColor.trim()) ? { darkColor: override.darkColor.trim().toLowerCase() } : {}),
   };
 }
 

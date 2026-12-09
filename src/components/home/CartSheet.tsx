@@ -37,7 +37,7 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
           <motion.button
             type="button"
             aria-label="Close cart"
-            className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-scrim/35 backdrop-blur-[2px]"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -81,7 +81,7 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                       {soldOut.has(item.id) ? (
                         <span className="text-[12px] font-bold text-nonveg">Sold out — please remove</span>
                       ) : (
-                        <span className="text-[12px] font-semibold text-ink/60">{formatINR(item.price * qty, { whole: true })}</span>
+                        <span className="text-[12px] font-semibold text-ink-text/60">{formatINR(item.price * qty, { whole: true })}</span>
                       )}
                     </span>
                     <span className="flex h-9 items-center gap-0.5 rounded-full bg-white p-1 shadow-soft">
@@ -102,7 +102,7 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
             {lines.length > 0 && (
               <div className="px-5 pt-4">
                 <label className="mb-3 block">
-                  <span className="mb-1.5 block text-[12px] font-semibold text-ink/60">Note for the kitchen (optional)</span>
+                  <span className="mb-1.5 block text-[12px] font-semibold text-ink-text/60">Note for the kitchen (optional)</span>
                   <input
                     value={note}
                     onChange={(e) => onNote(e.target.value)}
@@ -111,13 +111,13 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                     className="h-11 w-full rounded-2xl bg-surface px-4 text-[13.5px] outline-none placeholder:text-muted"
                   />
                 </label>
-                <div className="flex justify-between text-[13px] text-ink/65">
+                <div className="flex justify-between text-[13px] text-ink-text/65">
                   <span>Item total</span>
-                  <span className="font-medium text-ink">{formatINR(subtotal)}</span>
+                  <span className="font-medium text-ink-text">{formatINR(subtotal)}</span>
                 </div>
-                <div className="mt-1 flex justify-between text-[13px] text-ink/65">
+                <div className="mt-1 flex justify-between text-[13px] text-ink-text/65">
                   <span>GST ({Math.round(GST_RATE * 100)}%)</span>
-                  <span className="font-medium text-ink">{formatINR(gst)}</span>
+                  <span className="font-medium text-ink-text">{formatINR(gst)}</span>
                 </div>
                 <motion.button
                   type="button"

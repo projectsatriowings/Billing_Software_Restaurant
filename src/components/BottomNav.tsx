@@ -31,12 +31,12 @@ export function BottomNav({ table, active, onCallWaiter }: Props) {
         {TABS.map(({ id, label, Icon }) => {
           const on = id === active;
           const className = `relative flex h-12 items-center justify-center rounded-full text-[14px] font-semibold transition-colors ${
-            on ? "px-5 text-ink" : "w-12 border border-white/12 bg-white/[0.06] text-white/80 hover:text-white"
+            on ? "px-5 text-ink-text" : "w-12 border border-white/12 bg-white/[0.06] text-white/80 hover:text-white"
           }`;
           const content = (
             <>
               {on && (
-                <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 400, damping: 32 }} />
+                <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white [--color-white:#fff]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />
               )}
               <span className="relative flex items-center gap-2">
                 <Icon className="size-5" strokeWidth={2} />

@@ -7,7 +7,7 @@ import { useSyncExternalStore, type ReactNode } from "react";
 import { Check, Store } from "lucide-react";
 
 export const inputCls =
-  "mt-1.5 h-[42px] w-full rounded-[14px] bg-surface px-3.5 text-[13.5px] font-bold text-ink outline-none placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500";
+  "mt-1.5 h-[42px] w-full rounded-[14px] bg-surface px-3.5 text-[13.5px] font-bold text-ink-text outline-none placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500";
 
 export function Field({ label, hint, optional, children }: { label: string; hint?: ReactNode; optional?: boolean; children: ReactNode }) {
   return (
@@ -73,7 +73,7 @@ export function ShopMark({ name, logo, size = 76 }: { name: string; logo?: strin
     // eslint-disable-next-line @next/next/no-img-element -- a data: URL the shop uploaded
     <img src={logo} alt="" style={{ width: size, height: size }} className="rounded-[24px] bg-white object-contain shadow-soft" />
   ) : (
-    <span style={{ width: size, height: size, fontSize: size * 0.34 }} className="grid place-items-center rounded-[24px] bg-leaf-500 font-extrabold text-white shadow-[0_12px_26px_rgb(127_165_58/.35)]">
+    <span style={{ width: size, height: size, fontSize: size * 0.34 }} className="grid place-items-center rounded-[24px] bg-leaf-500 font-extrabold text-white shadow-[0_12px_26px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)]">
       {initials}
     </span>
   );
@@ -124,6 +124,7 @@ export interface TenantView {
   name: string;
   logo: string | null;
   themeColor?: string | null;
+  darkColor?: string | null;
   email: string;
   plan: "starter" | "growth" | "pro" | "enterprise";
   billingCycle: "monthly" | "yearly";

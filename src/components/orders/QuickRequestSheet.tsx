@@ -29,7 +29,7 @@ export function QuickRequestSheet({ open, waiterName, onClose, onPick }: Props) 
           <motion.button
             type="button"
             aria-label="Close"
-            className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-scrim/35 backdrop-blur-[2px]"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

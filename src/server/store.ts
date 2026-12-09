@@ -781,6 +781,8 @@ export function counterAction(
       if (logo) s.settings.receipt.logo = logo;
       const tc = r.themeColor === undefined ? s.settings.receipt?.themeColor : String(r.themeColor ?? "").trim();
       if (tc && /^#[0-9a-f]{6}$/i.test(tc)) s.settings.receipt.themeColor = tc.toLowerCase();
+      const dc = r.darkColor === undefined ? s.settings.receipt?.darkColor : String(r.darkColor ?? "").trim();
+      if (dc && /^#[0-9a-f]{6}$/i.test(dc)) s.settings.receipt.darkColor = dc.toLowerCase();
       break;
     }
     default:

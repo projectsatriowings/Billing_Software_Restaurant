@@ -290,7 +290,7 @@ export function CounterScreen() {
               onClick={() => setSettingsOpen(true)}
               title="Shop & Bill Settings"
               aria-label="Shop and bill settings"
-              className="grid size-[52px] place-items-center rounded-full bg-white text-ink shadow-soft hover:shadow-lift"
+              className="grid size-[52px] place-items-center rounded-full bg-white text-ink-text shadow-soft hover:shadow-lift"
             >
               <Settings className="size-[21px]" />
             </button>
@@ -333,7 +333,7 @@ export function CounterScreen() {
                 <button
                   type="button"
                   onClick={startEdit}
-                  className="ml-auto flex h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-line bg-white px-3.5 text-[13px] font-extrabold whitespace-nowrap text-ink/80 transition hover:border-ink/30 hover:text-ink"
+                  className="ml-auto flex h-[38px] shrink-0 items-center gap-1.5 rounded-xl border-[1.5px] border-line bg-white px-3.5 text-[13px] font-extrabold whitespace-nowrap text-ink-text/80 transition hover:border-ink-text/30 hover:text-ink-text"
                 >
                   <Pencil className="size-[15px]" /> Edit layout
                 </button>
@@ -375,14 +375,14 @@ export function CounterScreen() {
                   </div>
                 </div>
               )}
-              {editing && <div className="pointer-events-none absolute inset-0 z-30 rounded-[20px] shadow-[inset_0_0_0_2px_rgb(127_165_58/0.55)]" />}
+              {editing && <div className="pointer-events-none absolute inset-0 z-30 rounded-[20px] shadow-[inset_0_0_0_2px_color-mix(in_srgb,var(--color-leaf-500)_55%,transparent)]" />}
               <div className="pointer-events-none absolute inset-x-3.5 bottom-3 z-30 flex items-center gap-2">
                 {editing ? (
                   <span className="flex h-8 items-center gap-1.5 rounded-full bg-white/95 px-3.5 text-[11.5px] font-bold whitespace-nowrap shadow-soft">
                     <QrCode className="size-3.5 text-leaf-600" /> Moving a table never changes its QR — no reprinting
                   </span>
                 ) : (
-                  <span className="flex h-8 min-w-0 items-center gap-3 overflow-hidden rounded-full bg-white/95 px-3.5 text-[11px] font-semibold text-ink/60 shadow-soft">
+                  <span className="flex h-8 min-w-0 items-center gap-3 overflow-hidden rounded-full bg-white/95 px-3.5 text-[11px] font-semibold text-ink-text/60 shadow-soft">
                     {LEGEND.map((l) => (
                       <span key={l.k} className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
                         <i className="size-[9px] rounded-[3px]" style={{ background: l.k === "free" ? "#d6d4cc" : l.color }} />
@@ -478,7 +478,7 @@ function Stat({ i, icon, label, value, green, iconBg = "bg-ink", className = "fl
     <div
       style={{ "--i": i } as CSSProperties}
       className={`rise lift group h-[54px] shrink-0 items-center gap-2.5 rounded-full pr-5 pl-[7px] whitespace-nowrap ${className} ${
-        green ? "bg-gradient-to-br from-[#8db446] to-leaf-600 text-white shadow-[0_12px_26px_rgb(106_141_45/0.35)]" : "bg-white shadow-soft"
+        green ? "bg-gradient-to-br from-leaf-450 to-leaf-600 text-white shadow-[0_12px_26px_color-mix(in_srgb,var(--color-leaf-600)_35%,transparent)]" : "bg-white shadow-soft"
       }`}
     >
       <span className={`grid size-10 place-items-center rounded-full text-white transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6 ${green ? "bg-white/20" : iconBg}`}>{icon}</span>
@@ -506,8 +506,8 @@ function LiveLabel({ t, seats, selected }: { t: CounterTable; seats: number; sel
   return (
     <span
       className={`relative mb-[-6px] inline-flex h-[30px] items-center gap-1.5 rounded-full bg-white pr-2.5 pl-1 text-[11.5px] font-extrabold whitespace-nowrap shadow-[0_6px_16px_rgb(20_20_20/0.1)] transition hover:-translate-y-0.5 ${
-        selected ? "ring-[2.5px] ring-ink" : ""
-      } ${free ? "text-ink/55" : ""}`}
+        selected ? "ring-[2.5px] ring-ink-text" : ""
+      } ${free ? "text-ink-text/55" : ""}`}
     >
       <span className="grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[11px] text-white" style={{ background: free ? "#c9c9c2" : s.color }}>
         T{t.table}
@@ -708,7 +708,7 @@ function ShopSettingsModal({
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4 backdrop-blur-xs"
       onClick={onClose}
     >
       <motion.form
@@ -724,7 +724,7 @@ function ShopSettingsModal({
             <h2 className="text-[17px] font-extrabold">Shop &amp; Thermal Bill Settings</h2>
             <p className="text-[12px] font-medium text-muted">Customize the header details printed on every receipt</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full bg-surface text-ink hover:bg-line">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full bg-surface text-ink-text hover:bg-line">
             <X className="size-4" />
           </button>
         </div>
@@ -733,7 +733,7 @@ function ShopSettingsModal({
           <div className="flex items-center gap-3.5">
             <ShopMark name={form.name || "Shop"} logo={form.logo || null} size={64} />
             <div>
-              <span className="block font-bold text-ink/80">Shop logo</span>
+              <span className="block font-bold text-ink-text/80">Shop logo</span>
               <span className="block text-[11.5px] font-medium text-muted">Printed on bills and shown on the sign-in screen</span>
               <div className="mt-1.5 flex gap-2">
                 <button type="button" onClick={() => fileRef.current?.click()} className="h-8 rounded-full bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-soft">
@@ -760,78 +760,78 @@ function ShopSettingsModal({
           </div>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-ink/80">Shop / Restaurant Name</span>
+            <span className="mb-1 block font-bold text-ink-text/80">Shop / Restaurant Name</span>
             <input
               type="text"
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
               placeholder="e.g. ABC Restaurant"
-              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-ink/80">Tagline</span>
+            <span className="mb-1 block font-bold text-ink-text/80">Tagline</span>
             <input
               type="text"
               value={form.tagline}
               onChange={(e) => setForm({ ...form, tagline: e.target.value })}
               placeholder="GOOD FOOD. GREAT MEMORIES."
-              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-ink/80">Address (multi-line supported)</span>
+            <span className="mb-1 block font-bold text-ink-text/80">Address (multi-line supported)</span>
             <textarea
               rows={2}
               value={form.address}
               onChange={(e) => setForm({ ...form, address: e.target.value })}
               placeholder={"123 Main Street\nChennai, Tamil Nadu 600001"}
-              className="w-full resize-none rounded-xl border border-line bg-surface p-3 font-semibold outline-none focus:border-ink focus:bg-white"
+              className="w-full resize-none rounded-xl border border-line bg-surface p-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="mb-1 block font-bold text-ink/80">Phone Number</span>
+              <span className="mb-1 block font-bold text-ink-text/80">Phone Number</span>
               <input
                 type="text"
                 value={form.phone}
                 onChange={(e) => setForm({ ...form, phone: e.target.value })}
                 placeholder="044-4567-8910"
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-bold text-ink/80">Bill No. Prefix</span>
+              <span className="mb-1 block font-bold text-ink-text/80">Bill No. Prefix</span>
               <input
                 type="text"
                 maxLength={10}
                 value={form.billPrefix}
                 onChange={(e) => setForm({ ...form, billPrefix: e.target.value.toUpperCase() })}
                 placeholder="ABC"
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold uppercase outline-none focus:border-ink focus:bg-white"
+                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold uppercase outline-none focus:border-ink-text focus:bg-white"
               />
             </label>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <label className="block">
-              <span className="mb-1 block font-bold text-ink/80">GSTIN (optional)</span>
+              <span className="mb-1 block font-bold text-ink-text/80">GSTIN (optional)</span>
               <input
                 type="text"
                 value={form.gstin}
                 onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
                 placeholder="29ABCDE1234F1Z5"
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold uppercase outline-none focus:border-ink focus:bg-white"
+                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold uppercase outline-none focus:border-ink-text focus:bg-white"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-bold text-ink/80">FSSAI Licence No. (optional)</span>
+              <span className="mb-1 block font-bold text-ink-text/80">FSSAI Licence No. (optional)</span>
               <input
                 type="text"
                 inputMode="numeric"
@@ -839,12 +839,12 @@ function ShopSettingsModal({
                 value={form.fssai ?? ""}
                 onChange={(e) => setForm({ ...form, fssai: e.target.value.replace(/[^0-9]/g, "") })}
                 placeholder="14-digit number"
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
               />
             </label>
 
             <label className="block">
-              <span className="mb-1 block font-bold text-ink/80">Service Charge (%)</span>
+              <span className="mb-1 block font-bold text-ink-text/80">Service Charge (%)</span>
               <input
                 type="number"
                 min={0}
@@ -853,13 +853,13 @@ function ShopSettingsModal({
                 value={form.serviceChargePct}
                 onChange={(e) => setForm({ ...form, serviceChargePct: Number(e.target.value) })}
                 placeholder="5"
-                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
               />
             </label>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="mb-1 block font-bold text-ink/80">CGST (%)</span>
+                <span className="mb-1 block font-bold text-ink-text/80">CGST (%)</span>
                 <input
                   type="number"
                   min={0}
@@ -868,11 +868,11 @@ function ShopSettingsModal({
                   value={form.cgstPct}
                   onChange={(e) => setForm({ ...form, cgstPct: Number(e.target.value) })}
                   placeholder="2.5"
-                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
                 />
               </label>
               <label className="block">
-                <span className="mb-1 block font-bold text-ink/80">SGST (%)</span>
+                <span className="mb-1 block font-bold text-ink-text/80">SGST (%)</span>
                 <input
                   type="number"
                   min={0}
@@ -881,7 +881,7 @@ function ShopSettingsModal({
                   value={form.sgstPct}
                   onChange={(e) => setForm({ ...form, sgstPct: Number(e.target.value) })}
                   placeholder="2.5"
-                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
                 />
               </label>
             </div>
@@ -889,9 +889,9 @@ function ShopSettingsModal({
 
           {tenant && (
             <div className="rounded-2xl border border-line p-3.5">
-              <span className="mb-1 block font-bold text-ink/80">Web address (URL name)</span>
+              <span className="mb-1 block font-bold text-ink-text/80">Web address (URL name)</span>
               <div className="flex gap-2">
-                <div className="flex h-10 min-w-0 flex-1 items-center rounded-xl border border-line bg-surface px-3 focus-within:border-ink focus-within:bg-white">
+                <div className="flex h-10 min-w-0 flex-1 items-center rounded-xl border border-line bg-surface px-3 focus-within:border-ink-text focus-within:bg-white">
                   <span className="whitespace-nowrap font-mono text-[11.5px] text-muted">{host ? `${host}/r/` : "/r/"}</span>
                   <input
                     value={slug}
@@ -920,7 +920,7 @@ function ShopSettingsModal({
         </div>
 
         <div className="flex gap-2 border-t border-line bg-surface px-6 py-4">
-          <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-line bg-white text-[13.5px] font-bold text-ink hover:bg-line">
+          <button type="button" onClick={onClose} className="h-11 flex-1 rounded-xl border border-line bg-white text-[13.5px] font-bold text-ink-text hover:bg-line">
             Cancel
           </button>
           <button type="submit" disabled={saving} className="h-11 flex-1 rounded-xl bg-ink text-[13.5px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-60">

@@ -65,7 +65,7 @@ export function OrderSummary({ stage, placedAt, itemCount, table, eta }: Props) 
         <motion.div
           className="h-full rounded-full"
           initial={false}
-          animate={{ width: `${progress * 100}%`, backgroundColor: done ? "#7fa53a" : "#141414" }}
+          animate={{ width: `${progress * 100}%`, backgroundColor: done ? "var(--color-leaf-500)" : "var(--color-ink)" }}
           transition={{ type: "tween", ease: "linear", duration: 0.9 }}
         />
       </div>

@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Check, Compass, Eye, EyeOff, Globe, KeyRound, Loader2, Palette, QrCode, ReceiptText, Store, UserRound, Wallet } from "lucide-react";
 import { PLACE_TYPES } from "@/lib/place-types";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
-import { DEFAULT_THEME_COLOR, applyThemeColor, extractLogoColors } from "@/lib/theme-color";
+import { DEFAULT_DARK_COLOR, DEFAULT_THEME_COLOR, applyThemeColor, darkShades, extractLogoColors, readableDarkColor, readableThemeColor, themeShades } from "@/lib/theme-color";
 import { useLive } from "@/lib/use-live";
 import type { ShopSettingsView } from "@/server/shop";
 import { ShopMark, passwordScore, resizeLogo, useHost } from "@/components/onboard/kit";
@@ -35,7 +35,7 @@ const joinAddress = (f: ShopForm) => [f.street.trim(), [f.city.trim(), f.pinCode
 
 const formOf = (r: ShopReceiptSettings): ShopForm => {
   const { address, ...rest } = r;
-  return { ...rest, logo: r.logo ?? "", themeColor: r.themeColor ?? "", ...splitAddress(address) };
+  return { ...rest, logo: r.logo ?? "", themeColor: r.themeColor ?? "", darkColor: r.darkColor ?? "", ...splitAddress(address) };
 };
 
 /** Counter → Shop settings: everything the restaurant gave when it registered, to change any time. */
@@ -119,6 +119,171 @@ export function ShopSettingsScreen() {
   );
 }
 
+/* ---------------------------- theme colour ---------------------------- */
+
+const SHADE_NAMES = ["Darkest", "Dark", "Medium", "Light", "Lightest"];
+
+/**
+ * The shop's two colours: the main colour (buttons, highlights, tints, sofas) and the dark colour
+ * that replaces black (sidebar, dark buttons, text). Both can come from the logo's colours.
+ */
+function ThemePicker({ logo, logoColors, main, dark, saved, onMain, onDark }: {
+  logo: string;
+  logoColors: string[];
+  main: string;
+  dark: string;
+  saved: boolean;
+  onMain: (hex: string) => void;
+  onDark: (hex: string) => void;
+}) {
+  const families = logo ? logoColors.slice(0, 4) : [];
+  return (
+    <div className="mt-3 rounded-2xl bg-surface p-4">
+      <div className="flex items-center gap-3">
+        <span className="flex shrink-0 overflow-hidden rounded-xl">
+          <span className="grid size-9 place-items-center bg-leaf-500 text-white transition-colors">
+            <Palette className="size-4" />
+          </span>
+          <span className="w-3 bg-ink transition-colors" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <b className="block text-[13.5px] font-extrabold">Shop colours</b>
+          <span className="block text-[11.5px] font-semibold text-muted">Your counter, kitchen screen and guests&apos; phones use these colours</span>
+        </div>
+        <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${saved ? "bg-white text-muted" : "bg-leaf-50 text-leaf-600"}`}>
+          {saved ? "Saved" : "Preview — press Save"}
+        </span>
+      </div>
+
+      <ColourChoice
+        title="Main colour"
+        hint="Buttons, highlights, soft tints and the sofas on the floor"
+        families={families}
+        startFamily={families[0]}
+        shades={themeShades}
+        range="dark → light"
+        active={main}
+        fallback={DEFAULT_THEME_COLOR}
+        fallbackLabel="Default green"
+        onPick={onMain}
+      />
+      <ColourChoice
+        title="Dark colour"
+        hint="Used instead of black: the sidebar and dark buttons (text stays a deep shade of it so it reads)"
+        families={families}
+        startFamily={families[1] ?? families[0]}
+        shades={darkShades}
+        range="dark → light"
+        active={dark}
+        fallback={DEFAULT_DARK_COLOR}
+        fallbackLabel="Classic black"
+        onPick={onDark}
+      />
+      {!logo && <p className="mt-3 text-[11.5px] font-semibold text-muted">Upload your logo above and the colours in it show up here.</p>}
+    </div>
+  );
+}
+
+/** One colour: pick a logo colour, then one of its five grades (the colour itself + darker/lighter) — or the default, or any colour. */
+function ColourChoice({ title, hint, families, startFamily, shades, range, active, fallback, fallbackLabel, onPick }: {
+  title: string;
+  hint: string;
+  families: string[];
+  startFamily?: string;
+  shades: (base: string) => string[];
+  range: string;
+  active: string;
+  fallback: string;
+  fallbackLabel: string;
+  onPick: (hex: string) => void;
+}) {
+  const [family, setFamily] = useState<string | null>(null);
+  // the grades always belong to the chosen colour: the logo colour tapped here, the logo colour the
+  // current pick is a grade of, or else the current pick itself
+  const ownFamily = families.find((hex) => shades(hex).includes(active));
+  const base =
+    (family && (families.includes(family) || shades(family).includes(active)) ? family : null) ?? ownFamily ?? (active !== fallback ? active : null) ?? startFamily ?? fallback;
+  const row = shades(base);
+  return (
+    <div className="mt-4 border-t border-line pt-3.5">
+      <b className="block text-[12.5px] font-extrabold">{title}</b>
+      <span className="block text-[11px] font-semibold text-muted">{hint}</span>
+
+      {families.length > 0 && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <span className="w-[92px] text-[11.5px] font-bold text-muted">Logo colours</span>
+          {families.map((hex) => {
+            const on = hex === base;
+            return (
+              <button
+                key={hex}
+                type="button"
+                onClick={() => {
+                  setFamily(hex);
+                  onPick(hex); // the logo's exact colour; its darker and lighter grades show below
+                }}
+                className={`flex h-8 items-center gap-1.5 rounded-full pr-3 pl-1 text-[11.5px] font-extrabold ${on ? "bg-ink text-white" : "bg-white hover:bg-line"}`}
+              >
+                <i className="size-6 rounded-full" style={{ background: hex }} />
+                {hex.toUpperCase()}
+              </button>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <span className="w-[92px] text-[11.5px] font-bold text-muted">Shades</span>
+        <div className="flex items-center gap-2.5">
+          {row.map((hex, i) => {
+            const on = active === hex.toLowerCase();
+            return (
+              <button
+                key={hex + i}
+                type="button"
+                title={`${SHADE_NAMES[i]} shade`}
+                aria-label={`${title}: ${SHADE_NAMES[i]} shade`}
+                aria-pressed={on}
+                onClick={() => onPick(hex)}
+                style={{ background: hex }}
+                className={`relative grid size-10 shrink-0 place-items-center rounded-full transition-transform hover:scale-110 ${on ? "ring-[3px] ring-leaf-500 ring-offset-2" : "shadow-[inset_0_0_0_1px_rgb(0_0_0/0.08)]"}`}
+              >
+                {on && <Check className="size-4 text-white" strokeWidth={3} />}
+              </button>
+            );
+          })}
+        </div>
+        <span className="ml-1 text-[11px] font-bold text-muted">{range}</span>
+      </div>
+
+      <div className="mt-2.5 flex flex-wrap items-center gap-2">
+        <span className="w-[92px] text-[11.5px] font-bold text-muted">Or</span>
+        <button
+          type="button"
+          onClick={() => {
+            setFamily(null);
+            onPick(fallback);
+          }}
+          className={`flex h-9 items-center gap-2 rounded-full pr-3.5 pl-1.5 text-[12px] font-extrabold ${active === fallback ? "bg-ink text-white" : "bg-white hover:bg-line"}`}
+        >
+          <i className="size-6 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.25)]" style={{ background: fallback }} /> {fallbackLabel}
+        </button>
+        <label className="flex h-9 cursor-pointer items-center gap-2 rounded-full bg-white pr-3.5 pl-1.5 text-[12px] font-extrabold hover:bg-line">
+          <input
+            type="color"
+            value={active}
+            onChange={(e) => {
+              setFamily(e.target.value.toLowerCase()); // its grades stay put while you pick among them
+              onPick(e.target.value);
+            }}
+            className="size-6 cursor-pointer rounded-full border-0 bg-transparent p-0" />
+          Any colour
+        </label>
+      </div>
+    </div>
+  );
+}
+
 /* ---------------------------- shop details ---------------------------- */
 
 function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettings; registered: boolean; post: (p: Record<string, unknown>, done: string) => Promise<boolean> }) {
@@ -142,11 +307,26 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
     };
   }, [f.logo]);
 
-  const activeColor = f.themeColor || DEFAULT_THEME_COLOR;
+  const activeColor = (f.themeColor || DEFAULT_THEME_COLOR).toLowerCase();
+  const activeDark = (f.darkColor || DEFAULT_DARK_COLOR).toLowerCase();
+  // the whole counter previews a pick straight away
   const pickTheme = (hex: string) => {
-    set("themeColor", hex);
-    applyThemeColor(hex);
+    const c = readableThemeColor(hex);
+    set("themeColor", c);
+    applyThemeColor(c, activeDark);
   };
+  const pickDark = (hex: string) => {
+    const c = readableDarkColor(hex);
+    set("darkColor", c);
+    applyThemeColor(activeColor, c);
+  };
+
+  // leaving the page without saving puts the saved colours back
+  const savedColors = useRef({ main: saved.themeColor, dark: saved.darkColor });
+  useEffect(() => {
+    savedColors.current = { main: saved.themeColor, dark: saved.darkColor };
+  }, [saved.themeColor, saved.darkColor]);
+  useEffect(() => () => applyThemeColor(savedColors.current.main || null, savedColors.current.dark || null), []);
 
   const problem =
     f.name.trim().length < 2
@@ -164,7 +344,7 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
       setSuggestions(cols);
       setF((prev) => {
         const nextColor = cols[0] ?? prev.themeColor;
-        if (nextColor) applyThemeColor(nextColor);
+        if (nextColor) applyThemeColor(nextColor, prev.darkColor || null);
         return { ...prev, logo: dataUrl, ...(nextColor ? { themeColor: nextColor } : {}) };
       });
     } catch (err) {
@@ -229,48 +409,15 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
         />
       </div>
 
-      <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl bg-surface px-4 py-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: activeColor }}>
-          <Palette className="size-4" />
-        </span>
-        <div className="min-w-0 flex-1">
-          <b className="block text-[13px] font-extrabold">Software theme color</b>
-          <span className="block text-[11.5px] font-semibold text-muted">
-            {f.logo && suggestions.length > 0 ? "Suggested from your logo — click to preview" : "Upload your logo to auto-suggest matching colors"}
-          </span>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {(f.logo ? suggestions : []).map((hex) => {
-            const on = activeColor.toLowerCase() === hex.toLowerCase();
-            return (
-              <button
-                key={hex}
-                type="button"
-                title={`Use ${hex}`}
-                onClick={() => pickTheme(hex)}
-                style={{ background: hex }}
-                className={`size-8 rounded-full border-2 transition-transform hover:scale-110 ${on ? "border-ink ring-2 ring-ink/20" : "border-white shadow-xs"}`}
-              />
-            );
-          })}
-          <button
-            type="button"
-            title="Default theme green"
-            onClick={() => pickTheme(DEFAULT_THEME_COLOR)}
-            style={{ background: DEFAULT_THEME_COLOR }}
-            className={`size-8 rounded-full border-2 transition-transform hover:scale-110 ${activeColor.toLowerCase() === DEFAULT_THEME_COLOR ? "border-ink ring-2 ring-ink/20" : "border-white shadow-xs"}`}
-          />
-          <label className="flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-white px-3 text-[11.5px] font-extrabold shadow-xs hover:bg-line">
-            <input
-              type="color"
-              value={activeColor}
-              onChange={(e) => pickTheme(e.target.value)}
-              className="size-4 cursor-pointer border-0 bg-transparent p-0"
-            />
-            Custom
-          </label>
-        </div>
-      </div>
+      <ThemePicker
+        logo={f.logo ?? ""}
+        logoColors={suggestions}
+        main={activeColor}
+        dark={activeDark}
+        saved={(saved.themeColor || DEFAULT_THEME_COLOR).toLowerCase() === activeColor && (saved.darkColor || DEFAULT_DARK_COLOR).toLowerCase() === activeDark}
+        onMain={pickTheme}
+        onDark={pickDark}
+      />
 
       <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Shop / restaurant name">
@@ -310,7 +457,7 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
         </Field>
       </div>
 
-      <h3 className="mt-5 text-[13px] font-extrabold text-ink/70">On every bill</h3>
+      <h3 className="mt-5 text-[13px] font-extrabold text-ink-text/70">On every bill</h3>
       <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="GSTIN (optional)">
           <input value={f.gstin} onChange={(e) => set("gstin", e.target.value.toUpperCase())} maxLength={15} placeholder="33ABCDE1234F1Z5" className={`${input} uppercase`} />
@@ -388,7 +535,7 @@ function BillPreviewCard({ receipt }: { receipt: ShopReceiptSettings }) {
         <SampleBill receipt={receipt} />
       </div>
 
-      <h3 className="mt-5 text-[13px] font-extrabold text-ink/70">Also from your registration</h3>
+      <h3 className="mt-5 text-[13px] font-extrabold text-ink-text/70">Also from your registration</h3>
       <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
         <LinkRow href="/counter/tables" Icon={QrCode} title="Tables" sub="Add or remove tables, print QR" />
         <LinkRow href="/counter/settings" Icon={Wallet} title="UPI ID" sub="Payments & Wi-Fi page" />
@@ -409,25 +556,25 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
   const service = Math.round((sub * receipt.serviceChargePct) / 100 * 100) / 100;
   const row = "flex justify-between gap-3";
   return (
-    <div className="w-full max-w-[340px] rounded-md bg-white px-6 py-6 font-mono text-[12px] leading-relaxed text-ink shadow-soft">
+    <div className="w-full max-w-[340px] rounded-md bg-white px-6 py-6 font-mono text-[12px] leading-relaxed text-ink-text shadow-soft">
       <div className="text-center">
         {receipt.logo && (
           // eslint-disable-next-line @next/next/no-img-element -- a data: URL the shop uploaded
           <img src={receipt.logo} alt="" className="mx-auto mb-2 size-14 rounded-lg object-contain grayscale" />
         )}
         <p className="text-[15px] font-extrabold tracking-wide">{receipt.name.toUpperCase()}</p>
-        {receipt.tagline && <p className="text-[11px] text-ink/60">{receipt.tagline}</p>}
+        {receipt.tagline && <p className="text-[11px] text-ink-text/60">{receipt.tagline}</p>}
         {receipt.address && <p className="mt-1.5 whitespace-pre-line">{receipt.address}</p>}
         {receipt.phone && <p>Ph: {receipt.phone}</p>}
         {receipt.gstin && <p>GSTIN: {receipt.gstin}</p>}
         {receipt.fssai && <p>FSSAI: {receipt.fssai}</p>}
       </div>
-      <p className="my-2.5 border-t border-dashed border-ink/30" />
+      <p className="my-2.5 border-t border-dashed border-ink-text/30" />
       <p className={row}>
         <span>Bill No: {receipt.billPrefix}-0001</span>
         <span>Table 1</span>
       </p>
-      <p className="my-2.5 border-t border-dashed border-ink/30" />
+      <p className="my-2.5 border-t border-dashed border-ink-text/30" />
       {lines.map((l) => (
         <p key={l.name} className={row}>
           <span>
@@ -436,7 +583,7 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
           <span>{(l.qty * l.rate).toFixed(2)}</span>
         </p>
       ))}
-      <p className="my-2.5 border-t border-dashed border-ink/30" />
+      <p className="my-2.5 border-t border-dashed border-ink-text/30" />
       <p className={row}>
         <span>Subtotal</span>
         <span>{sub.toFixed(2)}</span>
@@ -463,8 +610,8 @@ function SampleBill({ receipt }: { receipt: ShopReceiptSettings }) {
         <span>TOTAL</span>
         <span>₹{(sub + cgst + sgst + service).toFixed(2)}</span>
       </p>
-      <p className="my-2.5 border-t border-dashed border-ink/30" />
-      <p className="text-center text-[11px] text-ink/60">Sample bill — thank you, visit again!</p>
+      <p className="my-2.5 border-t border-dashed border-ink-text/30" />
+      <p className="text-center text-[11px] text-ink-text/60">Sample bill — thank you, visit again!</p>
     </div>
   );
 }

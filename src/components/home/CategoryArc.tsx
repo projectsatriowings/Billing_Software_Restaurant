@@ -171,7 +171,7 @@ export function CategoryArc({ categories, selected, onSelect }: Props) {
             </span>
             <span
               className={`mt-1.5 rounded-full text-[11px] whitespace-nowrap transition-colors duration-300 ${
-                on ? "bg-ink px-2.5 py-0.5 font-bold text-white" : "font-semibold text-ink/70"
+                on ? "bg-ink px-2.5 py-0.5 font-bold text-white" : "font-semibold text-ink-text/70"
               }`}
             >
               {c.name}

@@ -7,6 +7,9 @@
   /* neutrals */
   --color-ink: #141414;
   --color-ink-soft: #2a2a2a;
+  --color-ink-top: #262626; /* top of the dark sidebar */
+  --color-ink-text: #141414; /* body text, borders and rings (always dark enough to read) */
+  --color-scrim: #141414; /* dim layer behind dialogs */
   --color-muted: #8b8b8b;
   --color-line: #ececec;
   --color-surface: #f6f6f3;
@@ -18,8 +21,18 @@
   --color-leaf-100: #e6f1d8;
   --color-leaf-200: #d3e8bb;
   --color-leaf-300: #bddb9a;
+  --color-leaf-250: #b6e07a; /* light accent on the dark sidebar */
+  --color-leaf-400: #9fd35a; /* bright accent on dark surfaces */
+  --color-leaf-450: #8db446; /* top of green gradients */
   --color-leaf-500: #7fa53a;
   --color-leaf-600: #6a8d2d;
+  /* soft tints: the curved header on guests' phones, the kitchen header, the chef picture */
+  --color-hero-top: #eaf4dc;
+  --color-hero-bottom: #cfe5b4;
+  --color-chef-bg: #e9f2dc;
+  --color-chef-line: #d5e4c2;
+  --color-chef-tool: #b5cb98;
+  --color-sofa: #6d7a58; /* 3D floor sofas */
 
   /* pastel tints for dish cards */
   --color-peach: #fde6d3;
@@ -50,8 +63,8 @@
     to { transform: rotate(360deg); }
   }
   @keyframes pulse-dot {
-    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgb(127 165 58 / 0.6); }
-    50% { transform: scale(0.85); box-shadow: 0 0 0 5px rgb(127 165 58 / 0); }
+    0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 color-mix(in srgb, var(--color-leaf-500) 60%, transparent); }
+    50% { transform: scale(0.85); box-shadow: 0 0 0 5px color-mix(in srgb, var(--color-leaf-500) 0%, transparent); }
   }
   @keyframes ring {
     0% { box-shadow: 0 0 0 0 rgb(20 20 20 / 0.25); }
@@ -61,7 +74,7 @@
 
 html, body {
   background: var(--color-backdrop);
-  color: var(--color-ink);
+  color: var(--color-ink-text);
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -77,7 +90,7 @@ html, body {
   }
   button:not(:disabled):active, a:active, [role="switch"]:active { scale: 0.97; }
   button:disabled { cursor: not-allowed; }
-  :focus-visible { outline: 3px solid rgb(127 165 58 / 0.45); outline-offset: 2px; }
+  :focus-visible { outline: 3px solid color-mix(in srgb, var(--color-leaf-500) 45%, transparent); outline-offset: 2px; }
 }
 
 /* cards that float up a little under the mouse */
@@ -184,4 +197,36 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .chef *, .chef { animation: none !important; }
+}
+
+/* Text on the shop's own colours. "White" text on a coloured surface stays white for dark colours;
+   when a shop picks a light colour (say a bright yellow), it turns into a dark shade of that colour
+   so it stays readable. The default colours always keep white text. */
+/* In the base layer, so a text colour class on the element (text-white, text-leaf-…) always wins. */
+@layer base {
+  :root {
+    --color-on-ink: #ffffff;
+    --color-on-leaf: #ffffff;
+  }
+  .bg-ink,
+  .bg-ink-soft,
+  .to-ink,
+  .from-ink-top {
+    --color-white: var(--color-on-ink);
+  }
+  .bg-leaf-500,
+  .bg-leaf-600,
+  .from-leaf-450,
+  .from-leaf-500 {
+    --color-white: var(--color-on-leaf);
+  }
+  /* A coloured surface whose text isn't set inherits its parent's text colour. For shops with their own
+     colours, give it the text colour that reads on it. (The `-force` values exist only for those shops,
+     so with the default colours nothing changes.) */
+  :where(.bg-ink, .bg-ink-soft) {
+    color: var(--color-on-ink-force);
+  }
+  :where(.bg-leaf-500, .bg-leaf-600) {
+    color: var(--color-on-leaf-force);
+  }
 }

@@ -94,7 +94,7 @@ export function RoomTabs({ rooms, counts, active, editing, onPick, onAdd, onRemo
             <button
               type="button"
               onClick={() => onPick(r.id)}
-              className={`flex h-9 items-center gap-2 rounded-xl border-[1.5px] px-3.5 text-[13px] font-bold whitespace-nowrap transition ${on ? "border-ink bg-ink text-white" : "border-line bg-white text-ink/70 hover:border-ink/30 hover:text-ink"}`}
+              className={`flex h-9 items-center gap-2 rounded-xl border-[1.5px] px-3.5 text-[13px] font-bold whitespace-nowrap transition ${on ? "border-ink-text bg-ink text-white" : "border-line bg-white text-ink-text/70 hover:border-ink-text/30 hover:text-ink-text"}`}
             >
               {r.name}
               <em className={`rounded-full px-1.5 text-[11px] font-extrabold not-italic ${on ? "bg-white/20" : "bg-surface"}`}>{counts[r.id] ?? 0}</em>
@@ -130,7 +130,7 @@ export function RoomTabs({ rooms, counts, active, editing, onPick, onAdd, onRemo
               onChange={(e) => setName(e.target.value)}
               onBlur={() => !name.trim() && setAdding(false)}
               placeholder="Room name"
-              className="h-9 w-[130px] rounded-xl border-[1.5px] border-ink bg-white px-3 text-[13px] font-bold outline-none"
+              className="h-9 w-[130px] rounded-xl border-[1.5px] border-ink-text bg-white px-3 text-[13px] font-bold outline-none"
             />
             <button type="submit" aria-label="Add room" className="grid size-9 place-items-center rounded-xl bg-leaf-500 text-white hover:bg-leaf-600">
               <Check className="size-4" strokeWidth={3} />
@@ -156,13 +156,13 @@ export function EditActions({ canUndo, dirty, saving, onUndo, onCancel, onSave }
 }) {
   return (
     <div className="ml-auto flex shrink-0 gap-2">
-      <button type="button" onClick={onUndo} disabled={!canUndo} aria-label="Undo" title="Undo" className={`${btn} w-[38px] justify-center border-[1.5px] border-line bg-white px-0 text-ink/75 hover:border-ink/30 disabled:opacity-40`}>
+      <button type="button" onClick={onUndo} disabled={!canUndo} aria-label="Undo" title="Undo" className={`${btn} w-[38px] justify-center border-[1.5px] border-line bg-white px-0 text-ink-text/75 hover:border-ink-text/30 disabled:opacity-40`}>
         <Undo2 className="size-[15px]" />
       </button>
-      <button type="button" onClick={onCancel} className={`${btn} border-[1.5px] border-line bg-white text-ink/75 hover:border-ink/30 hover:text-ink`}>
+      <button type="button" onClick={onCancel} className={`${btn} border-[1.5px] border-line bg-white text-ink-text/75 hover:border-ink-text/30 hover:text-ink-text`}>
         Cancel
       </button>
-      <button type="button" onClick={onSave} disabled={saving || !dirty} className={`${btn} bg-leaf-500 text-white shadow-[0_10px_22px_rgb(106_141_45/0.3)] hover:bg-leaf-600 disabled:opacity-50 disabled:shadow-none`}>
+      <button type="button" onClick={onSave} disabled={saving || !dirty} className={`${btn} bg-leaf-500 text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-600)_30%,transparent)] hover:bg-leaf-600 disabled:opacity-50 disabled:shadow-none`}>
         {saving ? <Loader2 className="size-[15px] animate-spin" /> : <Check className="size-[15px]" strokeWidth={3} />} Save layout
       </button>
     </div>
@@ -196,12 +196,12 @@ export function AddBar({ onAdd }: { onAdd: (seats: number) => void }) {
             type="button"
             onClick={() => onAdd(n)}
             style={{ "--i": i } as CSSProperties}
-            className="rise flex h-10 shrink-0 items-center gap-2 rounded-[13px] bg-surface pr-3.5 pl-2.5 text-[12px] font-extrabold whitespace-nowrap text-ink/80 transition hover:-translate-y-0.5 hover:bg-leaf-50 hover:text-ink hover:shadow-soft"
+            className="rise flex h-10 shrink-0 items-center gap-2 rounded-[13px] bg-surface pr-3.5 pl-2.5 text-[12px] font-extrabold whitespace-nowrap text-ink-text/80 transition hover:-translate-y-0.5 hover:bg-leaf-50 hover:text-ink-text hover:shadow-soft"
           >
             <TablePict seats={n} />+ {n} seats
           </button>
         ))}
-        <button type="button" onClick={() => onAdd(10)} className="flex h-10 shrink-0 items-center rounded-[13px] border-[1.5px] border-dashed border-[#d9d9d2] px-3.5 text-[12px] font-extrabold whitespace-nowrap text-ink/70 hover:border-leaf-500 hover:text-leaf-600">
+        <button type="button" onClick={() => onAdd(10)} className="flex h-10 shrink-0 items-center rounded-[13px] border-[1.5px] border-dashed border-[#d9d9d2] px-3.5 text-[12px] font-extrabold whitespace-nowrap text-ink-text/70 hover:border-leaf-500 hover:text-leaf-600">
           Bigger…
         </button>
       </div>
@@ -249,10 +249,10 @@ export function EditLabel({ t, isNew, selected, dragging, fits, onTurn, onCopy, 
       <span
         className={`relative inline-flex h-[30px] items-center gap-1.5 rounded-full pr-3 pl-1.5 text-[11.5px] font-extrabold whitespace-nowrap transition ${
           dragging ? "bg-ink text-white shadow-[0_14px_30px_rgb(20_20_20/0.3)]" : "bg-white shadow-[0_6px_16px_rgb(20_20_20/0.1)] hover:-translate-y-0.5"
-        } ${selected && !dragging ? "ring-[2.5px] ring-ink" : ""}`}
+        } ${selected && !dragging ? "ring-[2.5px] ring-ink-text" : ""}`}
       >
         {dragging ? <Move className="ml-1 size-3.5" /> : <GripVertical className="size-3.5 text-[#b8b8b0]" />}
-        <span className={`grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[11px] ${dragging ? "bg-white text-ink" : isNew ? "bg-leaf-500 text-white" : "bg-ink text-white"}`}>T{t.table}</span>
+        <span className={`grid h-[22px] min-w-[22px] place-items-center rounded-full px-1.5 text-[11px] ${dragging ? "bg-white text-ink-text" : isNew ? "bg-leaf-500 text-white" : "bg-ink text-white"}`}>T{t.table}</span>
         {t.seats} seats
         {isNew && !dragging && <em className="absolute -top-2.5 -right-2.5 rounded-full border-2 border-white bg-leaf-500 px-1.5 py-px text-[9px] font-extrabold text-white not-italic">NEW</em>}
       </span>
@@ -270,7 +270,7 @@ export function EditLabel({ t, isNew, selected, dragging, fits, onTurn, onCopy, 
 /* ------------------------------------------------------------------ */
 
 const chip = (on: boolean) =>
-  `flex h-[38px] items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap transition ${on ? "bg-ink text-white" : "bg-surface text-ink/70 hover:bg-leaf-50 hover:text-ink"}`;
+  `flex h-[38px] items-center justify-center gap-1.5 rounded-xl text-[12.5px] font-extrabold whitespace-nowrap transition ${on ? "bg-ink text-white" : "bg-surface text-ink-text/70 hover:bg-leaf-50 hover:text-ink-text"}`;
 
 export function TableSettings({ t, live, rooms, dirty, onNumber, onSeats, onRoom, onTurn, onRemove, onDone }: {
   t: DraftTable;
@@ -305,14 +305,14 @@ export function TableSettings({ t, live, rooms, dirty, onNumber, onSeats, onRoom
       <div key={t.table} className="relative h-[210px] shrink-0 animate-[pop-in_.35s_backwards] overflow-hidden rounded-[20px] bg-[radial-gradient(320px_200px_at_50%_62%,#fff_0%,#fdf3e2_45%,#f4ecdf_100%)] 2xl:h-[240px]">
         <TableStage seats={t.seats} status={status} occupied={status !== "free"} turn={0} glow={false} />
         <span className="absolute top-3 left-3 flex h-[30px] items-center gap-2 rounded-full bg-white pr-3 pl-2.5 text-[12px] font-extrabold shadow-soft">
-          <i className="size-2.5 rounded-full bg-leaf-500 shadow-[0_0_0_4px_rgb(127_165_58/0.22)]" />
+          <i className="size-2.5 rounded-full bg-leaf-500 shadow-[0_0_0_4px_color-mix(in_srgb,var(--color-leaf-500)_22%,transparent)]" />
           {t.isNew ? "New table" : busy ? "Guests here now" : "On the floor"}
         </span>
         <span className="absolute top-3 right-3 flex h-[30px] items-center rounded-full bg-white/75 px-3 text-[11.5px] font-bold">{room}</span>
         <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-b from-transparent to-white/85" />
         <div className="absolute bottom-3 left-4">
           <b className="block text-[28px] leading-none font-extrabold tracking-tight">Table {t.table}</b>
-          <p className="mt-1 text-[12px] font-semibold text-ink/60">{t.seats} seats · {fp.w.toFixed(1)} × {fp.d.toFixed(1)} m with walkway</p>
+          <p className="mt-1 text-[12px] font-semibold text-ink-text/60">{t.seats} seats · {fp.w.toFixed(1)} × {fp.d.toFixed(1)} m with walkway</p>
         </div>
       </div>
 
@@ -326,7 +326,7 @@ export function TableSettings({ t, live, rooms, dirty, onNumber, onSeats, onRoom
                 if (!onNumber(Number(num))) setNum(String(t.table));
               }}
             >
-              <span className="flex h-10 w-[96px] items-center rounded-xl border-[1.5px] border-ink px-3 text-[16px] font-extrabold focus-within:ring-2 focus-within:ring-leaf-500/40">
+              <span className="flex h-10 w-[96px] items-center rounded-xl border-[1.5px] border-ink-text px-3 text-[16px] font-extrabold focus-within:ring-2 focus-within:ring-leaf-500/40">
                 <span className="mr-0.5 text-muted">T</span>
                 <input
                   inputMode="numeric"
@@ -354,7 +354,7 @@ export function TableSettings({ t, live, rooms, dirty, onNumber, onSeats, onRoom
                 {n}
               </button>
             ))}
-            <div className={`flex h-[38px] flex-1 items-center justify-between rounded-xl border-[1.5px] px-1.5 ${[2, 4, 6, 8].includes(t.seats) ? "border-line" : "border-ink"}`}>
+            <div className={`flex h-[38px] flex-1 items-center justify-between rounded-xl border-[1.5px] px-1.5 ${[2, 4, 6, 8].includes(t.seats) ? "border-line" : "border-ink-text"}`}>
               <button type="button" onClick={() => onSeats(Math.max(1, t.seats - 1))} aria-label="One seat less" className="grid size-[26px] place-items-center rounded-lg bg-surface hover:bg-line">
                 <Minus className="size-3.5" />
               </button>
@@ -430,7 +430,7 @@ export function TableSettings({ t, live, rooms, dirty, onNumber, onSeats, onRoom
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div>
-      <span className="mb-1.5 block px-0.5 text-[11.5px] font-extrabold text-ink/55">{label}</span>
+      <span className="mb-1.5 block px-0.5 text-[11.5px] font-extrabold text-ink-text/55">{label}</span>
       {children}
     </div>
   );

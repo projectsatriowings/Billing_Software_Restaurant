@@ -5,6 +5,7 @@ import { ScanPrompt } from "@/components/ScanPrompt";
 import { ShopPaused } from "@/components/ShopPaused";
 import { TablePresence } from "@/components/TablePresence";
 import { ThemeSync } from "@/components/ThemeSync";
+import { themeCss } from "@/lib/theme-color";
 import { TrialEndedError, state, withStore } from "@/server/db";
 import { shopName } from "@/server/shop";
 import { canUseTable } from "@/server/tables";
@@ -25,11 +26,13 @@ async function TableGate({ params, children }: { params: LayoutProps<"/table/[ta
   let allowed: boolean;
   let name: string;
   let themeColor: string | null;
+  let darkColor: string | null;
   try {
-    [allowed, name, themeColor] = await withStore({}, () => [
+    [allowed, name, themeColor, darkColor] = await withStore({}, () => [
       canUseTable((c) => jar.get(c)?.value, n),
       shopName(),
       state().settings.receipt?.themeColor ?? null,
+      state().settings.receipt?.darkColor ?? null,
     ] as const);
   } catch (e) {
     if (e instanceof TrialEndedError) return <ShopPaused />;
@@ -38,7 +41,11 @@ async function TableGate({ params, children }: { params: LayoutProps<"/table/[ta
   if (!allowed) return <ScanPrompt name={name} />;
   return (
     <>
-      <ThemeSync color={themeColor} />
+      {/* this restaurant's colours in the first HTML (no green flash), and kept on the page while it runs */}
+      <style precedence="default" href={`shop-theme-${themeColor ?? "default"}-${darkColor ?? "default"}`}>
+        {themeCss(themeColor, darkColor)}
+      </style>
+      <ThemeSync color={themeColor} dark={darkColor} />
       <TablePresence table={n} />
       {children}
     </>

@@ -16,7 +16,7 @@ export function ChefAvatar({ pose }: { pose: OrderStage }) {
       <defs>
         <radialGradient id="chefBg" cx="50%" cy="38%" r="72%">
           <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#E9F2DC" />
+          <stop offset="1" style={{ stopColor: "var(--color-chef-bg)" }} />
         </radialGradient>
         <linearGradient id="clocheG" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0" stopColor="#FFFFFF" />
@@ -26,14 +26,14 @@ export function ChefAvatar({ pose }: { pose: OrderStage }) {
 
       {/* kitchen backdrop */}
       <rect width="160" height="160" fill="url(#chefBg)" />
-      <g opacity=".5" stroke="#D5E4C2" strokeWidth="1">
+      <g opacity=".5" strokeWidth="1" style={{ stroke: "var(--color-chef-line)" }}>
         <path d="M0 40h160M0 62h160M30 0v40M70 0v40M110 0v40M150 0v40" />
       </g>
-      <g fill="none" stroke="#B5CB98" strokeWidth="2.2" strokeLinecap="round" opacity=".7">
+      <g fill="none" strokeWidth="2.2" strokeLinecap="round" opacity=".7" style={{ stroke: "var(--color-chef-tool)" }}>
         <path d="M22 18v22" />
         <circle cx="22" cy="46" r="6" />
         <path d="M138 18v20" />
-        <path d="M133 38h10l-2 12h-6z" fill="#B5CB98" stroke="none" />
+        <path d="M133 38h10l-2 12h-6z" stroke="none" style={{ fill: "var(--color-chef-tool)" }} />
       </g>
 
       {pose === "cooking" && (

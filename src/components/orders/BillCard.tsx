@@ -53,26 +53,26 @@ export function BillCard({
       </div>
 
       <dl className="text-[13px]">
-        <div className="flex justify-between py-1 text-ink/65">
+        <div className="flex justify-between py-1 text-ink-text/65">
           <dt>Item total</dt>
-          <dd className="font-medium text-ink">{formatINR(subtotal)}</dd>
+          <dd className="font-medium text-ink-text">{formatINR(subtotal)}</dd>
         </div>
         {cgstPct > 0 && (
-          <div className="flex justify-between py-1 text-ink/65">
+          <div className="flex justify-between py-1 text-ink-text/65">
             <dt>CGST ({cgstPct}%)</dt>
-            <dd className="font-medium text-ink">{formatINR(cgst)}</dd>
+            <dd className="font-medium text-ink-text">{formatINR(cgst)}</dd>
           </div>
         )}
         {sgstPct > 0 && (
-          <div className="flex justify-between py-1 text-ink/65">
+          <div className="flex justify-between py-1 text-ink-text/65">
             <dt>SGST ({sgstPct}%)</dt>
-            <dd className="font-medium text-ink">{formatINR(sgst)}</dd>
+            <dd className="font-medium text-ink-text">{formatINR(sgst)}</dd>
           </div>
         )}
         {serviceCharge > 0 && (
-          <div className="flex justify-between py-1 text-ink/65">
+          <div className="flex justify-between py-1 text-ink-text/65">
             <dt>Service charge ({serviceChargePct}%)</dt>
-            <dd className="font-medium text-ink">{formatINR(serviceCharge)}</dd>
+            <dd className="font-medium text-ink-text">{formatINR(serviceCharge)}</dd>
           </div>
         )}
         {discountAmount > 0 && (
@@ -81,7 +81,7 @@ export function BillCard({
             <dd>-{formatINR(discountAmount)}</dd>
           </div>
         )}
-        <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-ink/10 pt-3">
+        <div className="mt-2 flex items-baseline justify-between border-t border-dashed border-ink-text/10 pt-3">
           <dt className="text-[15px] font-bold">To pay</dt>
           <dd className="text-[22px] font-extrabold tracking-tight">{formatINR(total)}</dd>
         </div>

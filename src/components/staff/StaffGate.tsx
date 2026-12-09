@@ -49,10 +49,10 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
   const staff = info?.staff ?? null;
 
   useEffect(() => {
-    if (info?.tenant?.themeColor !== undefined) {
-      applyThemeColor(info.tenant.themeColor);
-    }
-  }, [info?.tenant?.themeColor]);
+    // every restaurant uses its own colour; the demo store (no tenant) uses the default green —
+    // so a tab that switches between restaurants never keeps the previous one's colour
+    if (info) applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
+  }, [info]);
 
   if (staff === null) {
     return (

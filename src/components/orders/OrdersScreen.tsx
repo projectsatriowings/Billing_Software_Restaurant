@@ -161,7 +161,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
               <ItemCards items={items} now={now} />
               <Link
                 href={`/table/${table}`}
-                className="flex h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink/15 text-[13.5px] font-semibold text-ink/70"
+                className="flex h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink-text/15 text-[13.5px] font-semibold text-ink-text/70"
               >
                 <UtensilsCrossed className="size-4" /> Order more — it joins the same bill
               </Link>
@@ -209,7 +209,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
               exit={{ y: 10, opacity: 0 }}
               className="flex items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2 text-[13px] font-semibold text-white shadow-nav"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-ink">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-ink-text">
                 {toast.icon === "waiter" ? <BellRing className="size-4" /> : toast.icon === "bill" ? <ReceiptText className="size-4" /> : <Check className="size-4" strokeWidth={2.6} />}
               </span>
               {toast.text}

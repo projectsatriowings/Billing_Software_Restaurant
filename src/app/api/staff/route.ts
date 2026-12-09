@@ -26,6 +26,7 @@ async function tenantView(t: TenantRecord) {
     name: receipt?.name?.trim() || t.name,
     logo: typeof receipt?.logo === "string" ? receipt.logo : null,
     themeColor: typeof receipt?.themeColor === "string" ? receipt.themeColor : null,
+    darkColor: typeof receipt?.darkColor === "string" ? receipt.darkColor : null,
     email: t.ownerEmail,
     plan: t.plan,
     billingCycle: t.billingCycle,

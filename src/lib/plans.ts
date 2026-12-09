@@ -21,7 +21,7 @@ export const PLANS: Record<string, PlanInfo> = {
     monthlyPrice: 999,
     yearlyPrice: 9990,
     summary: "Up to 8 tables · QR Menu, Orders & Kitchen",
-    badgeCls: "bg-surface text-ink",
+    badgeCls: "bg-surface text-ink-text",
   },
   growth: {
     id: "growth",
@@ -29,7 +29,7 @@ export const PLANS: Record<string, PlanInfo> = {
     monthlyPrice: 2499,
     yearlyPrice: 24990,
     summary: "Up to 25 tables · Counter, POS, Takeaway & Games",
-    badgeCls: "bg-sky text-ink",
+    badgeCls: "bg-sky text-ink-text",
   },
   pro: {
     id: "pro",
@@ -45,7 +45,7 @@ export const PLANS: Record<string, PlanInfo> = {
     monthlyPrice: 9999,
     yearlyPrice: 99990,
     summary: "Multi-branch · Dedicated Neon DB & SLA",
-    badgeCls: "bg-butter text-ink",
+    badgeCls: "bg-butter text-ink-text",
   },
 };
 
@@ -81,7 +81,7 @@ export function addPeriod(from: Date, cycle: BillingCycle): Date {
 
 export const STATUS_META: Record<TenantStatus, { label: string; cls: string }> = {
   active: { label: "Active", cls: "bg-leaf-100 text-leaf-600" },
-  trial: { label: "Trial", cls: "bg-butter text-ink" },
+  trial: { label: "Trial", cls: "bg-butter text-ink-text" },
   suspended: { label: "Suspended", cls: "bg-[#fdecea] text-nonveg" },
 };
 

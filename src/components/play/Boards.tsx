@@ -23,7 +23,7 @@ export function OMark({ className = "" }: { className?: string }) {
 }
 
 /** Seat 0 = X (ink) / orange disc, seat 1 = O (green) / green disc */
-export const SEAT_COLOR = ["text-ink", "text-leaf-600"] as const;
+export const SEAT_COLOR = ["text-ink-text", "text-leaf-600"] as const;
 export const DISC_COLOR = ["bg-spice", "bg-leaf-500"] as const;
 
 export function SeatMark({ kind, seat, className = "size-5" }: { kind: GameKind; seat: 0 | 1; className?: string }) {
@@ -52,7 +52,7 @@ export function XOBoard({ board, line, canPlay, onMove }: { board: number[]; lin
           >
             {v !== 0 && (
               <motion.span initial={{ scale: 0.3, opacity: 0, rotate: -20 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 420, damping: 20 }}>
-                {v === 1 ? <XMark className="size-14 text-ink" /> : <OMark className="size-14 text-leaf-600" />}
+                {v === 1 ? <XMark className="size-14 text-ink-text" /> : <OMark className="size-14 text-leaf-600" />}
               </motion.span>
             )}
           </button>
@@ -101,7 +101,7 @@ export function FourBoard({ board, line, lastMove, canPlay, onMove }: { board: n
             aria-label={`Drop in column ${c + 1}`}
             disabled={!canPlay || board[c] !== 0}
             onClick={() => onMove(c)}
-            className="rounded-full enabled:active:bg-ink/10"
+            className="rounded-full enabled:active:bg-scrim/10"
           />
         ))}
       </div>
@@ -150,8 +150,8 @@ export function DotsBoard({
                   >
                     <span
                       className={`h-2 w-full rounded-full transition-colors ${
-                        owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : canPlay ? "bg-surface hover:bg-ink/20" : "bg-surface"
-                      } ${lastMove === idx ? "ring-2 ring-ink/30" : ""}`}
+                        owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : canPlay ? "bg-surface hover:bg-scrim/20" : "bg-surface"
+                      } ${lastMove === idx ? "ring-2 ring-ink-text/30" : ""}`}
                     />
                   </button>
                 );
@@ -170,8 +170,8 @@ export function DotsBoard({
                   >
                     <span
                       className={`h-full w-2 rounded-full transition-colors ${
-                        owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : canPlay ? "bg-surface hover:bg-ink/20" : "bg-surface"
-                      } ${lastMove === idx ? "ring-2 ring-ink/30" : ""}`}
+                        owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : canPlay ? "bg-surface hover:bg-scrim/20" : "bg-surface"
+                      } ${lastMove === idx ? "ring-2 ring-ink-text/30" : ""}`}
                     />
                   </button>
                 );

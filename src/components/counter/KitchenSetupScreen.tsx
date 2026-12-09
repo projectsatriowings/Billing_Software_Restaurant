@@ -82,7 +82,7 @@ export function KitchenSetupScreen() {
             {confirmOne && !one && (
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#fdf5e1] p-3 text-[12.5px] font-bold text-[#7a5600]">
                 <span className="min-w-0 flex-1">All {v.stations.length} sections become one kitchen, and every category goes to it.</span>
-                <button type="button" onClick={() => setConfirmOne(false)} className="h-9 rounded-full bg-white px-4 text-ink hover:bg-surface">
+                <button type="button" onClick={() => setConfirmOne(false)} className="h-9 rounded-full bg-white px-4 text-ink-text hover:bg-surface">
                   Keep sections
                 </button>
                 <button
@@ -214,7 +214,7 @@ export function KitchenSetupScreen() {
                             disabled={busy || on}
                             aria-pressed={on}
                             onClick={() => void post({ action: "edit-category", id: c.id, name: c.name, station: s.id }, `${c.name} → ${s.name}`)}
-                            className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold ${on ? "bg-ink text-white" : "bg-white text-ink/70 hover:bg-line"}`}
+                            className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold ${on ? "bg-ink text-white" : "bg-white text-ink-text/70 hover:bg-line"}`}
                           >
                             {on && <Check className="size-3.5" />} {s.name}
                           </button>
@@ -251,7 +251,7 @@ function ModeCard({ on, icon, title, text, onPick, children }: { on: boolean; ic
   return (
     <div className={`rounded-3xl border-2 bg-white p-5 shadow-soft transition-colors ${on ? "border-leaf-500" : "border-transparent"}`}>
       <button type="button" aria-pressed={on} onClick={onPick} className="flex w-full items-start gap-3.5 text-left">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${on ? "bg-leaf-500 text-white" : "bg-surface text-ink/70"}`}>{icon}</span>
+        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${on ? "bg-leaf-500 text-white" : "bg-surface text-ink-text/70"}`}>{icon}</span>
         <span className="min-w-0 flex-1">
           <b className="flex items-center gap-2 text-[17px] font-extrabold">
             {title}
@@ -259,7 +259,7 @@ function ModeCard({ on, icon, title, text, onPick, children }: { on: boolean; ic
           </b>
           <span className="mt-0.5 block text-[13px] font-semibold text-muted">{text}</span>
         </span>
-        <span className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-leaf-500 bg-leaf-500 text-white" : "border-ink/20"}`}>
+        <span className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-leaf-500 bg-leaf-500 text-white" : "border-ink-text/20"}`}>
           {on && <Check className="size-3.5" strokeWidth={3} />}
         </span>
       </button>

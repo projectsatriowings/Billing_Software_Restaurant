@@ -364,7 +364,14 @@ function toState(results: pg.QueryResult[], scope: Scope, now: number): State {
       rounds: [],
       billRequestedAt: ms(r.bill_requested_at),
       paidAt: ms(r.paid_at),
-      payment: r.pay_method ? { method: r.pay_method, amount: Number(r.pay_amount), mode: r.pay_mode === "counter" ? "counter" : "test" } : null,
+      payment: r.pay_method
+        ? {
+            method: r.pay_method,
+            amount: Number(r.pay_amount),
+            mode: r.pay_mode === "counter" ? "counter" : "test",
+            ...(Array.isArray(r.pay_splits) && r.pay_splits.length ? { splits: r.pay_splits } : {}),
+          }
+        : null,
       discount: r.discount ?? null,
       rating: r.rating_stars ? { stars: r.rating_stars, comment: r.rating_comment ?? "" } : null,
       requests: [],
@@ -508,6 +515,7 @@ function rowsOf(s: State, now: number): TableRows[] {
       pay_method: t.payment?.method ?? null,
       pay_amount: t.payment ? t.payment.amount.toFixed(2) : null,
       pay_mode: t.payment?.mode ?? null,
+      pay_splits: t.payment?.splits?.length ? JSON.stringify(t.payment.splits) : null,
       discount: t.discount ? JSON.stringify(t.discount) : null,
       rating_stars: t.rating?.stars ?? null,
       rating_comment: t.rating ? t.rating.comment : null,

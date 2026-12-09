@@ -1,4 +1,4 @@
-import type { PayMethod } from "@/lib/api-types";
+import type { PayMethod, PaymentSplit } from "@/lib/api-types";
 import { attempt, bad, body } from "@/server/http";
 import { paymentSettings } from "@/server/shop";
 import { guestTable } from "@/server/tables";
@@ -16,8 +16,10 @@ const METHODS = new Set<PayMethod>(["upi", "card", "cash"]);
 export const POST = route({}, async (req: Request, ctx: RouteContext<"/api/tables/[table]/pay">) => {
   const table = guestTable(req, (await ctx.params).table);
   if (table instanceof Response) return table;
-  const { method } = await body<{ method?: PayMethod }>(req);
-  if (!method || !METHODS.has(method)) return bad("Choose how to pay");
+  const { method, splits } = await body<{ method?: PayMethod; splits?: PaymentSplit[] }>(req);
+  if ((!method || !METHODS.has(method)) && !splits?.length) return bad("Choose how to pay");
+  if (splits?.some((s) => !METHODS.has(s.method))) return bad("Choose how to pay");
+  const resolvedMethod = method ?? splits![0].method;
   const live = paymentSettings().live;
-  return attempt(() => (live ? claimPayment(table, method) : pay(table, method))) ?? Response.json(viewTable(table));
+  return attempt(() => (live ? claimPayment(table, resolvedMethod, splits) : pay(table, resolvedMethod, splits))) ?? Response.json(viewTable(table));
 });

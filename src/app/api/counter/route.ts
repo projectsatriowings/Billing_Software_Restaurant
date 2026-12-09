@@ -1,4 +1,4 @@
-import type { PayMethod } from "@/lib/api-types";
+import type { PayMethod, PaymentSplit } from "@/lib/api-types";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
 import { attempt, bad, body } from "@/server/http";
 import { isStaff } from "@/server/staff";
@@ -31,6 +31,7 @@ export const POST = route({ history: true }, async (req: Request) => {
     action?: string;
     table?: number;
     method?: PayMethod;
+    splits?: PaymentSplit[];
     at?: number;
     roundId?: string;
     itemId?: string;
@@ -47,5 +48,6 @@ export const POST = route({ history: true }, async (req: Request) => {
   if (action === "layout") return attempt(() => saveLayout(layout ?? {})) ?? Response.json(viewCounter());
   if (!NO_TABLE_ACTIONS.has(action) && !(Number.isInteger(table) && table! >= 1 && table! <= 999)) return bad("Unknown table");
   if (method && !METHODS.has(method)) return bad("Choose how they paid");
+  if (input.splits?.some((s) => !METHODS.has(s.method))) return bad("Choose how they paid");
   return attempt(() => counterAction(action, { ...input, at: Number(at) })) ?? Response.json(viewCounter());
 });

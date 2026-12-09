@@ -10,7 +10,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { ItemStatus } from "@/lib/order";
-import type { BillDiscount, CounterOrder, CounterRound, CounterTable, CounterView, FloorStatus, KitchenTicket, KitchenView, LiveRound, PayMethod, ReportsView, TableView, TakeawayOrder, TakeawayView } from "@/lib/api-types";
+import type { BillDiscount, CounterOrder, CounterRound, CounterTable, CounterView, FloorStatus, KitchenTicket, KitchenView, LiveRound, PayMethod, PaymentSplit, ReportsView, TableView, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { DEFAULT_ROOMS, autoPlace, type FloorRoom } from "@/lib/layout";
 import { billOf } from "@/lib/order";
 import { cleanLogo, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
@@ -135,21 +135,30 @@ export function viewTable(table: number, now = Date.now()): TableView {
 /** Real payments: the guest's latest "I'm paying by …" that the counter hasn't settled yet. */
 function payClaimOf(t: StoredTable) {
   const r = t.paidAt ? undefined : t.requests.findLast((q) => q.kind.startsWith("pay-") && !q.doneAt);
-  return r ? { method: r.kind.slice(4) as PayMethod, at: r.at } : null;
+  if (!r) return null;
+  const raw = r.kind.slice(4);
+  const method = (raw.includes("+") ? raw.split("+")[0] : raw) as PayMethod;
+  return { method, at: r.at };
 }
 
 /**
  * Real payments (not test mode): the guest says how they're paying — UPI already sent to the shop's
  * UPI ID, or card / cash to the waiter. Nothing is marked paid: the counter checks and collects.
  */
-export function claimPayment(table: number, method: PayMethod) {
+export function claimPayment(table: number, method: PayMethod, splits?: PaymentSplit[]) {
   const t = getTable(table);
   if (t.rounds.length === 0) throw new Error("Nothing to pay yet");
   if (t.paidAt) return;
-  checkMethod(method);
+  let kind = `pay-${method}`;
+  if (splits?.length) {
+    const valid = validateSplits(totalOf(table), splits);
+    kind = `pay-${valid.map((s) => s.method).join("+")}`;
+  } else {
+    checkMethod(method);
+  }
   const now = Date.now();
   for (const q of t.requests) if (q.kind.startsWith("pay-") && !q.doneAt) q.doneAt = now;
-  t.requests.push({ id: randomUUID(), kind: `pay-${method}`, at: now });
+  t.requests.push({ id: randomUUID(), kind, at: now });
   t.billRequestedAt ??= now;
   save();
 }
@@ -249,19 +258,44 @@ export function totalOf(table: number) {
   return billOf(allItems, shop.serviceChargePct, t.discount).total;
 }
 
+function validateSplits(total: number, splits: PaymentSplit[]): PaymentSplit[] {
+  if (splits.length < 2) throw new Error("Choose two payment methods to split");
+  const seen = new Set<PayMethod>();
+  const normalized: PaymentSplit[] = [];
+  let sum = 0;
+  for (const s of splits) {
+    checkMethod(s.method);
+    if (seen.has(s.method)) throw new Error("Choose two different payment methods");
+    seen.add(s.method);
+    const amount = Math.round(Number(s.amount) * 100) / 100;
+    if (!Number.isFinite(amount) || amount <= 0) throw new Error("Each split amount must be greater than zero");
+    normalized.push({ method: s.method, amount });
+    sum += amount;
+  }
+  if (Math.abs(sum - total) > 0.01) throw new Error("Split amounts must add up to the bill total");
+  return normalized;
+}
+
 /**
  * Marks the bill paid. Test mode: a demo payment, no money moves. Real payments: the counter confirms
  * money it has received (to the shop's UPI ID, its card machine or cash) — no gateway yet.
  */
-export function pay(table: number, method: PayMethod) {
+export function pay(table: number, method: PayMethod, splits?: PaymentSplit[]) {
   const t = getTable(table);
   if (t.rounds.length === 0) throw new Error("Nothing to pay");
   if (t.paidAt) return;
-  checkMethod(method);
+  const total = totalOf(table);
+  const mode = paymentSettings().live ? "counter" : "test";
+  if (splits?.length) {
+    const valid = validateSplits(total, splits);
+    t.payment = { method: valid[0].method, amount: total, mode, splits: valid };
+  } else {
+    checkMethod(method);
+    t.payment = { method, amount: total, mode };
+  }
   const now = Date.now();
   t.billRequestedAt ??= now;
   t.paidAt = now;
-  t.payment = { method, amount: totalOf(table), mode: paymentSettings().live ? "counter" : "test" };
   for (const q of t.requests) if (q.kind.startsWith("pay-") && !q.doneAt) q.doneAt = now; // the guest's "I'm paying by …" is settled
   save();
 }
@@ -623,6 +657,7 @@ export function counterAction(
   input: {
     table?: number;
     method?: PayMethod;
+    splits?: PaymentSplit[];
     at?: number;
     roundId?: string;
     itemId?: string;
@@ -638,8 +673,8 @@ export function counterAction(
   const now = Date.now();
   switch (action) {
     case "pay":
-      if (!input.method) throw new Error("Choose how they paid");
-      pay(table, input.method);
+      if (!input.method && !input.splits?.length) throw new Error("Choose how they paid");
+      pay(table, input.method ?? input.splits![0].method, input.splits);
       return;
     case "cleaned": {
       const t = s.tables[table];
@@ -900,10 +935,20 @@ export function viewReports(now = Date.now()): ReportsView {
     discount += b.discountAmount;
 
     if (t.payment) {
-      const p = paymentMap.get(t.payment.method);
-      if (p) {
-        p.count += 1;
-        p.amount += paidAmt;
+      if (t.payment.splits?.length) {
+        for (const sp of t.payment.splits) {
+          const p = paymentMap.get(sp.method);
+          if (p) {
+            p.count += 1;
+            p.amount += sp.amount;
+          }
+        }
+      } else {
+        const p = paymentMap.get(t.payment.method);
+        if (p) {
+          p.count += 1;
+          p.amount += paidAmt;
+        }
       }
     }
     for (const it of items) {

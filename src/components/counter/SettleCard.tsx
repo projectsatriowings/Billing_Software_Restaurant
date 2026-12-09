@@ -7,7 +7,7 @@ import { PosCollectModal } from "@/components/PosTerminal";
 import { SplitBillModal } from "@/components/SplitBillModal";
 import { ThermalBillPreview } from "@/components/ThermalBillPreview";
 import { UpiCollectModal } from "@/components/UpiQr";
-import type { CounterRound, CounterTable, PayMethod } from "@/lib/api-types";
+import type { CounterRound, CounterTable, PayMethod, PaymentSplit } from "@/lib/api-types";
 import { formatINR } from "@/lib/order";
 import { canShowUpi, canUsePos, type PaymentSettings } from "@/lib/payments";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
@@ -31,7 +31,7 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
   payments: PaymentSettings;
   menu: { id: string; name: string; price: number }[];
   now: number;
-  onPay: (table: number, method: PayMethod) => Promise<void>;
+  onPay: (table: number, method: PayMethod, splits?: PaymentSplit[]) => Promise<void>;
   onCleaned: (table: number) => Promise<void>;
   onAction: (payload: Record<string, unknown>, done?: string) => Promise<void>;
 }) {
@@ -72,7 +72,9 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
   const paid = Boolean(t.paidAt);
   // the ways this shop takes money; the guest's own "I'm paying by …" is picked first
   const methods = METHODS.filter((m) => payments.methods[m.id]);
-  const claimed = t.requests.findLast((r) => r.kind.startsWith("pay-"))?.kind.slice(4) as PayMethod | undefined;
+  const claimedRaw = t.requests.findLast((r) => r.kind.startsWith("pay-"))?.kind.slice(4);
+  const claimed = (claimedRaw && !claimedRaw.includes("+") ? claimedRaw : undefined) as PayMethod | undefined;
+  const claimedSplit = claimedRaw?.includes("+") ? claimedRaw.toUpperCase() : undefined;
   const allowed = (m: PayMethod | undefined) => (m && methods.some((x) => x.id === m) ? m : undefined);
   const method: PayMethod = allowed(picked?.table === t.table ? picked.method : undefined) ?? allowed(claimed) ?? methods[0]?.id ?? "cash";
   const setMethod = (m: PayMethod) => setPicked({ table: t.table, method: m });
@@ -118,12 +120,16 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
         <div className="min-w-0">
           <small className="block truncate text-[11px] font-semibold text-white/60">
             {paid
-              ? `Table ${t.table} paid by ${t.payment?.method.toUpperCase()}`
-              : claimed
-                ? `To collect · guest ${claimed === "upi" ? "says paid by UPI" : `paying by ${claimed}`}`
-                : t.billRequestedAt
-                  ? `To collect · asked ${ago(now - t.billRequestedAt)} ago`
-                  : `To collect · Table ${t.table}`}
+              ? t.payment?.splits?.length
+                ? `Table ${t.table} paid by ${t.payment.splits.map((s) => `${s.method.toUpperCase()} ${money(s.amount)}`).join(" + ")}`
+                : `Table ${t.table} paid by ${t.payment?.method.toUpperCase()}`
+              : claimedSplit
+                ? `To collect · guest paying by ${claimedSplit}`
+                : claimed
+                  ? `To collect · guest ${claimed === "upi" ? "says paid by UPI" : `paying by ${claimed}`}`
+                  : t.billRequestedAt
+                    ? `To collect · asked ${ago(now - t.billRequestedAt)} ago`
+                    : `To collect · Table ${t.table}`}
           </small>
           <b className="block text-[24px] leading-tight font-extrabold tracking-tight">{rupees(paid ? t.payment?.amount ?? t.total : t.total)}</b>
         </div>
@@ -205,6 +211,17 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
                 <CreditCard className="size-5" />
               </button>
             )}
+            {methods.length >= 2 && (
+              <button
+                type="button"
+                onClick={() => setSplitOpen(true)}
+                title="Split payment across 2 methods"
+                aria-label="Split payment"
+                className="flex h-11 shrink-0 items-center gap-1 rounded-[14px] bg-white/10 px-3 text-[12.5px] font-extrabold text-white hover:bg-white/25"
+              >
+                <Users className="size-3.5" /> Split
+              </button>
+            )}
             <button
               type="button"
               disabled={busy || methods.length === 0}
@@ -269,10 +286,14 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
     )}
     {splitOpen && (
       <SplitBillModal
-        lines={t.lines}
-        serviceChargePct={shop.serviceChargePct}
-        discount={t.discount}
         grandTotal={t.total}
+        payments={payments}
+        paid={paid}
+        upiNote={`${shop.name} · Table ${t.table}`}
+        onCollectSplit={async (splits) => {
+          await onPay(t.table, splits[0].method, splits);
+          setBillOpen(true);
+        }}
         onClose={() => setSplitOpen(false)}
       />
     )}

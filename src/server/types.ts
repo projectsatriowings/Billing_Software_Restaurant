@@ -53,7 +53,7 @@ export interface StoredTable {
   rounds: StoredRound[];
   billRequestedAt: number | null;
   paidAt: number | null;
-  payment: { method: PayMethod; amount: number; mode: PayMode } | null;
+  payment: { method: PayMethod; amount: number; mode: PayMode; splits?: { method: PayMethod; amount: number }[] } | null;
   discount?: { type: "percent" | "flat"; value: number; reason?: string } | null;
   rating: { stars: number; comment: string } | null;
   requests: StoredRequest[];

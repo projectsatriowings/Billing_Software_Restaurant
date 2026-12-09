@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Bell, Check, HandPlatter, IndianRupee, Minus, Pencil, Plus, QrCode, ReceiptText, Settings, Sparkles, Timer, Users, UtensilsCrossed, Volume2, VolumeX, X } from "lucide-react";
-import type { CounterTable, CounterView, PayMethod } from "@/lib/api-types";
+import type { CounterTable, CounterView, PayMethod, PaymentSplit } from "@/lib/api-types";
 import { chime } from "@/lib/chime";
 import { freeSpot, type Turn } from "@/lib/layout";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
@@ -113,8 +113,11 @@ export function CounterScreen() {
     if (r) setRoomPick(r);
   };
 
-  const pay = async (table: number, method: PayMethod) => {
-    await post({ action: "pay", table, method }, `Table ${table} paid by ${method.toUpperCase()}${v?.payments.live ? "" : " (test mode)"}`);
+  const pay = async (table: number, method: PayMethod, splits?: PaymentSplit[]) => {
+    const label = splits?.length
+      ? splits.map((s) => `${s.method.toUpperCase()} ₹${s.amount}`).join(" + ")
+      : method.toUpperCase();
+    await post({ action: "pay", table, method, splits }, `Table ${table} paid by ${label}${v?.payments.live ? "" : " (test mode)"}`);
     setPicked(table); // stay on the table just paid (its bill opens next), even if it was only auto-picked
   };
   const cleaned = async (table: number) => {

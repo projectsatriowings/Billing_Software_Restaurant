@@ -169,10 +169,16 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
             </section>
             {splitOpen && (
               <SplitBillModal
-                lines={lines}
-                serviceChargePct={serviceChargePct}
-                discount={view.discount}
                 grandTotal={total}
+                payments={view.payments}
+                paid={Boolean(view.paidAt)}
+                upiNote={upiNote}
+                collectLabel={realPay ? "Tell counter I'm paying split" : "Confirm split payment"}
+                onCollectSplit={async (splits) => {
+                  if (!realPay) await new Promise((r) => setTimeout(r, 1200));
+                  await live.post(`/api/tables/${table}/pay`, { method: splits[0].method, splits });
+                  setChanging(false);
+                }}
                 onClose={() => setSplitOpen(false)}
               />
             )}
@@ -325,8 +331,10 @@ function PaidView({
       </div>
       <h2 className="mt-4 text-[24px] font-extrabold tracking-tight">Paid — thank you!</h2>
       <p className="mt-1 text-[13px] text-muted">
-        {formatINR(payment.amount)} via {payment.method.toUpperCase()} ·{" "}
-        <span className="font-semibold">{payment.mode === "counter" ? payModeLabel(payment.mode) : "test mode, no real charge"}</span>
+        {payment.splits?.length
+          ? payment.splits.map((s) => `${formatINR(s.amount)} ${s.method.toUpperCase()}`).join(" + ")
+          : `${formatINR(payment.amount)} via ${payment.method.toUpperCase()}`}{" "}
+        · <span className="font-semibold">{payment.mode === "counter" ? payModeLabel(payment.mode) : "test mode, no real charge"}</span>
       </p>
 
       <div className="mt-5 space-y-3">

@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { Check, ChefHat, Flame, HandPlatter, MapPin, MousePointerClick, StickyNote } from "lucide-react";
-import type { CounterOrder, CounterTable, PayMethod } from "@/lib/api-types";
+import type { CounterOrder, CounterTable, PayMethod, PaymentSplit } from "@/lib/api-types";
 import type { PaymentSettings } from "@/lib/payments";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
 import { SettleCard } from "./SettleCard";
@@ -27,7 +27,7 @@ export function FocusPanel({ t, room, shop, payments, menu, now, onPay, onCleane
   /** orderable dishes, for adding items from the bill's Orders window */
   menu: { id: string; name: string; price: number }[];
   now: number;
-  onPay: (table: number, method: PayMethod) => Promise<void>;
+  onPay: (table: number, method: PayMethod, splits?: PaymentSplit[]) => Promise<void>;
   onCleaned: (table: number) => Promise<void>;
   onAction: (payload: Record<string, unknown>, done?: string) => Promise<void>;
 }) {

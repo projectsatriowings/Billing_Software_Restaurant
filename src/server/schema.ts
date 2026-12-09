@@ -186,4 +186,7 @@ DO $$ BEGIN
     ALTER TABLE table_sessions ADD CONSTRAINT table_sessions_pay_mode CHECK (pay_mode IN ('test', 'counter'));
   END IF;
 END $$;
+
+-- v6: split payments (e.g. part cash, part UPI)
+ALTER TABLE table_sessions ADD COLUMN IF NOT EXISTS pay_splits jsonb;
 `;

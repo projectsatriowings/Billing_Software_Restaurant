@@ -1,4 +1,4 @@
-import type { BillDiscount, PayMethod } from "./api-types";
+import type { BillDiscount, PayMethod, PaymentSplit } from "./api-types";
 import { GST_RATE } from "./order";
 import type { ShopReceiptSettings } from "./restaurant";
 
@@ -56,7 +56,7 @@ export function buildThermalBillData(input: {
   discount?: BillDiscount | null;
   total: number;
   paidAt: number | null;
-  payment: { method: PayMethod; amount: number } | null;
+  payment: { method: PayMethod; amount: number; splits?: PaymentSplit[] } | null;
   now?: number;
   /** takeaway token number — a takeaway bill has no table */
   takeaway?: number;
@@ -106,7 +106,11 @@ export function buildThermalBillData(input: {
     grandTotal,
     customerName: input.customerName || (takeaway ? "Takeaway Guest" : "Dine In Guest"),
     paid: Boolean(input.paidAt && input.payment),
-    paymentMode: input.payment ? input.payment.method.toUpperCase() : "PENDING",
+    paymentMode: input.payment
+      ? input.payment.splits?.length
+        ? input.payment.splits.map((s) => `${s.method.toUpperCase()} ${s.amount.toFixed(2)}`).join(" + ")
+        : input.payment.method.toUpperCase()
+      : "PENDING",
     fileName: takeaway ? `bill-takeaway-${input.takeaway}-${code}.png` : `bill-${tableNo}-${code}.png`,
   };
 }

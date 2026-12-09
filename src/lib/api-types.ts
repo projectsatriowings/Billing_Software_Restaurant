@@ -41,6 +41,11 @@ export interface BillDiscount {
 
 export type PayMethod = "upi" | "card" | "cash";
 
+export interface PaymentSplit {
+  method: PayMethod;
+  amount: number;
+}
+
 export interface TableView {
   /** server clock, to line up client countdowns */
   now: number;
@@ -49,7 +54,7 @@ export interface TableView {
   rounds: LiveRound[];
   billRequestedAt: number | null;
   paidAt: number | null;
-  payment: { method: PayMethod; amount: number; mode: import("./payments").PayMode } | null;
+  payment: { method: PayMethod; amount: number; mode: import("./payments").PayMode; splits?: PaymentSplit[] } | null;
   rating: { stars: number; comment: string } | null;
   lastWaiterCallAt: number | null;
   shop: ShopReceiptSettings;
@@ -180,7 +185,7 @@ export interface CounterTable {
   activeRounds: CounterRound[];
   billRequestedAt: number | null;
   paidAt: number | null;
-  payment: { method: PayMethod; amount: number; mode: import("./payments").PayMode } | null;
+  payment: { method: PayMethod; amount: number; mode: import("./payments").PayMode; splits?: PaymentSplit[] } | null;
   /** waiter / water / plates … that nobody has handled yet */
   requests: { kind: string; at: number }[];
   /** orders with a part waiting at the pass for a waiter */

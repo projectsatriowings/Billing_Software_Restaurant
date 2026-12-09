@@ -7,7 +7,7 @@
 import { randomUUID } from "node:crypto";
 import { TINTS, type Category, type MenuDish, type MenuView } from "@/lib/menu";
 import { DEFAULT_STATIONS, STATION_ID, stationOf, type Station, type StationId } from "@/lib/stations";
-import { query, state } from "./db";
+import { currentTenant, query, state } from "./db";
 import type { StoredCategory, StoredDish } from "./types";
 
 export type { StoredCategory, StoredDish };
@@ -120,7 +120,10 @@ const allDishIds = () => new Set(categories().flatMap((c) => c.items.map((i) => 
 function validImage(url: string) {
   if (url === NO_PHOTO) return true;
   if (/^https:\/\/images\.unsplash\.com\/photo-[\w-]+\?w=800&q=80&auto=format&fit=crop$/.test(url)) return true;
-  return new RegExp(`^${PHOTO_URL}[a-f0-9]{12}\\.(jpg|png|webp)$`).test(url);
+  const m = url.match(new RegExp(`^${PHOTO_URL}(?:t([a-f0-9]{32})_)?[a-f0-9]{12}\\.(jpg|png|webp)$`));
+  if (!m) return false;
+  // a registered restaurant's photo must be its own
+  return !m[1] || m[1] === currentTenant()?.id.replace(/-/g, "");
 }
 
 function readDish(input: DishInput, base?: StoredDish) {
@@ -304,10 +307,22 @@ export async function savePhoto(bytes: Uint8Array) {
   if (!ext) throw new Error("Use a JPG, PNG or WebP photo");
   const name = `${randomUUID().replace(/-/g, "").slice(0, 12)}.${ext}`;
   await query(`INSERT INTO menu_photos (name, content_type, bytes) VALUES ($1, $2, $3)`, [name, TYPES[ext], Buffer.from(bytes)]);
-  return `${PHOTO_URL}${name}`;
+  // a registered restaurant's photo address names the restaurant, so it can be shown without
+  // the browser's cookies (the image resizer fetches it on the server)
+  const t = currentTenant();
+  return `${PHOTO_URL}${t ? `t${t.id.replace(/-/g, "")}_` : ""}${name}`;
 }
 
-/** Reads an uploaded photo by file name, or null. */
+/** Splits a photo address's file part into the restaurant ID (if any) and the stored file name. */
+export function parsePhotoName(file: string): { tenantId: string | null; name: string } | null {
+  const m = file.match(/^(?:t([a-f0-9]{32})_)?([a-f0-9]{12}\.(?:jpg|png|webp))$/);
+  if (!m) return null;
+  const h = m[1];
+  const tenantId = h ? `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}` : null;
+  return { tenantId, name: m[2] };
+}
+
+/** Reads an uploaded photo by its stored file name, or null. */
 export async function readPhoto(name: string) {
   if (!/^[a-f0-9]{12}\.(jpg|png|webp)$/.test(name)) return null;
   const r = await query<{ bytes: Buffer; content_type: string }>(`SELECT bytes, content_type FROM menu_photos WHERE name = $1`, [name]);

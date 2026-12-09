@@ -1,4 +1,5 @@
 import { scan } from "@/server/tables";
+import { touchTable } from "@/server/store";
 import { route } from "@/server/db";
 
 /**
@@ -8,6 +9,7 @@ import { route } from "@/server/db";
 export const GET = route({ lock: true }, async (_req: Request, ctx: RouteContext<"/t/[slug]">) => {
   const hit = scan((await ctx.params).slug);
   if (!hit) return new Response(null, { status: 303, headers: { Location: "/scan?old=1", "Cache-Control": "no-store" } });
+  touchTable(hit.table);
   return new Response(null, {
     status: 303,
     headers: { Location: `/table/${hit.table}`, "Set-Cookie": hit.cookie, "Cache-Control": "no-store" },

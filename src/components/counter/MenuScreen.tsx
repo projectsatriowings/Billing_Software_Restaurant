@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, 
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
-import { Ban, Camera, Check, ChefHat, Clock, EyeOff, GripVertical, Loader2, Minus, Pencil, Plus, Search, Soup, Trash2, Upload, X } from "lucide-react";
+import { Ban, Camera, Check, ChefHat, Clock, EyeOff, GripVertical, Link2, Loader2, Minus, Pencil, Plus, Search, Soup, Trash2, Upload, X } from "lucide-react";
 import type { MenuItem } from "@/lib/menu";
 import { CountUp } from "@/components/ui/CountUp";
 import { useLive } from "@/lib/use-live";
@@ -490,6 +490,8 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
   const [d, setD] = useState<Draft>(initial);
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [linkOpen, setLinkOpen] = useState(false);
+  const [link, setLink] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const camera = useRef<HTMLInputElement>(null);
   const upload = useRef<HTMLInputElement>(null);
@@ -510,6 +512,24 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
       set("image", json.url);
     } catch (e) {
       onPhotoError(e instanceof Error ? e.message : "Couldn't upload the photo");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  // a picture from a link (Google Drive, a website): the server downloads and keeps a copy
+  const applyLink = async () => {
+    if (!link.trim() || uploading) return;
+    setUploading(true);
+    try {
+      const res = await fetch("/api/counter/menu/photo", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ link: link.trim() }) });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? "Couldn't use that link");
+      set("image", json.url);
+      setLink("");
+      setLinkOpen(false);
+    } catch (e) {
+      onPhotoError(e instanceof Error ? e.message : "Couldn't use that link");
     } finally {
       setUploading(false);
     }
@@ -559,10 +579,49 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
             <button type="button" onClick={() => upload.current?.click()} className="flex h-8 items-center gap-1.5 rounded-full bg-white/95 px-3 text-[12px] font-extrabold hover:bg-white">
               <Upload className="size-3.5" /> Upload
             </button>
+            <button
+              type="button"
+              onClick={() => setLinkOpen((o) => !o)}
+              aria-expanded={linkOpen}
+              className={`flex h-8 items-center gap-1.5 rounded-full px-3 text-[12px] font-extrabold ${linkOpen ? "bg-ink text-white" : "bg-white/95 hover:bg-white"}`}
+            >
+              <Link2 className="size-3.5" /> Link
+            </button>
           </div>
           <input ref={camera} type="file" accept="image/*" capture="environment" hidden onChange={(e) => (void onFile(e.target.files?.[0]), (e.target.value = ""))} />
           <input ref={upload} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={(e) => (void onFile(e.target.files?.[0]), (e.target.value = ""))} />
         </div>
+        {linkOpen && (
+          <div className="mt-2 animate-[rise_.3s_backwards] rounded-[16px] bg-surface p-2.5">
+            <div className="flex gap-2">
+              <input
+                type="url"
+                value={link}
+                autoFocus
+                onChange={(e) => setLink(e.target.value)}
+                onKeyDown={(e) => {
+                  // Enter uses the link instead of saving the whole dish
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    void applyLink();
+                  }
+                }}
+                placeholder="Paste a picture link (Google Drive, website…)"
+                aria-label="Picture link"
+                className="h-9 min-w-0 flex-1 rounded-xl bg-white px-3 text-[12.5px] font-semibold outline-none focus:ring-2 focus:ring-leaf-500"
+              />
+              <button
+                type="button"
+                onClick={() => void applyLink()}
+                disabled={!link.trim() || uploading}
+                className="h-9 rounded-xl bg-ink px-3.5 text-[12px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-40"
+              >
+                Use picture
+              </button>
+            </div>
+            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-muted">Google Drive: set sharing to “Anyone with the link”, then paste the share link. A copy is saved, so the menu keeps working even if the link changes.</p>
+          </div>
+        )}
 
         <label className="mt-2.5 block">
           <span className={label}>Dish name</span>

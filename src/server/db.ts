@@ -9,11 +9,13 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import pg from "pg";
 import { SEED_MENU } from "@/lib/menu";
 import { stationOf } from "@/lib/stations";
 import { dayKey, startOfDay } from "./clock";
+import { resolveTenant, trialEnded, withDbRetry, type TenantRecord } from "./master";
 import { SCHEMA_SQL, SCHEMA_VERSION } from "./schema";
 import type { GamesState, HistoryEntry, Player, Room, State, StoredCategory, StoredTable, StoredTakeaway, TableConfig } from "./types";
 
@@ -23,7 +25,11 @@ import type { GamesState, HistoryEntry, Player, Room, State, StoredCategory, Sto
 
 const LOCK_ID = 7_311_001; // pg_advisory_xact_lock key for "the restaurant's data"
 
-const g = globalThis as unknown as { __abcPool?: pg.Pool; __abcReady?: Promise<void> };
+const g = globalThis as unknown as {
+  __abcPool?: pg.Pool;
+  __abcReady?: Promise<void>;
+  __abcTenantReady?: Map<string, Promise<void>>;
+};
 
 function pool() {
   if (g.__abcPool) return g.__abcPool;
@@ -43,9 +49,25 @@ function pool() {
   return g.__abcPool;
 }
 
+/**
+ * A connection from the pool. A free Neon database sleeps when idle and the first
+ * connection while it wakes up can fail or hang — so one failed attempt is retried.
+ */
+async function connect(targetPool: pg.Pool = pool()) {
+  try {
+    return await targetPool.connect();
+  } catch (e) {
+    console.warn("Postgres connect failed, retrying:", e instanceof Error ? e.message : e);
+    await new Promise((r) => setTimeout(r, 300));
+    return withDbRetry(() => targetPool.connect()); // short network drops get two more tries
+  }
+}
+
 export async function query<R extends pg.QueryResultRow = pg.QueryResultRow>(text: string, values?: unknown[]) {
-  await ready();
-  const c = await connect();
+  const ctx = als.getStore();
+  const target = ctx?.pool ?? pool();
+  if (!ctx) await ready();
+  const c = await connect(target);
   try {
     return await c.query<R>(text, values);
   } finally {
@@ -53,57 +75,61 @@ export async function query<R extends pg.QueryResultRow = pg.QueryResultRow>(tex
   }
 }
 
-/**
- * A connection from the pool. A free Neon database sleeps when idle and the first
- * connection while it wakes up can fail or hang — so one failed attempt is retried.
- */
-async function connect() {
+/** Creates the tables and fills a brand-new database with the starting menu and tables. */
+export async function ensureSchemaAndSeed(targetPool: pg.Pool, shopName?: string) {
+  const schema = targetPool === g.__abcPool ? process.env.DATABASE_SCHEMA : undefined;
+  const c = await connect(targetPool);
   try {
-    return await pool().connect();
+    // under the lock, so two servers starting at once don't both create tables / seed
+    await c.query(`BEGIN; SELECT pg_advisory_xact_lock(${LOCK_ID})`);
+    if (schema) await c.query(`CREATE SCHEMA IF NOT EXISTS ${ident(schema)}`);
+    await c.query(SCHEMA_SQL);
+    const seeded = await c.query(`SELECT 1 FROM app_settings WHERE key = 'seeded'`);
+    if (!seeded.rowCount) {
+      const now = Date.now();
+      const s: State = {
+        ...emptyState(),
+        ...(shopName ? { settings: { ...emptyState().settings, receipt: { name: shopName } } } : {}),
+        // only the built-in demo store gets the sample dishes; a registered restaurant starts
+        // with an empty menu and builds its own in Counter → Menu
+        menu: targetPool === g.__abcPool ? structuredClone(SEED_MENU).map((cat) => ({ ...cat, station: cat.station ?? stationOf(cat.id) })) : [],
+        // five starter tables (1–4 seat 8, 5 seats 4); they get floor spots automatically
+        tableConfig: [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
+      };
+      await write(c, diff(rowsOf(emptyState(), now), rowsOf(s, now)));
+    }
+    await upsert(c, "app_settings", ["key"], [
+      { key: "seeded", value: "true" },
+      { key: "schema_version", value: String(SCHEMA_VERSION) },
+    ]);
+    await c.query("COMMIT");
   } catch (e) {
-    console.warn("Postgres connect failed, retrying once:", e instanceof Error ? e.message : e);
-    await new Promise((r) => setTimeout(r, 300));
-    return pool().connect();
+    await c.query("ROLLBACK").catch(() => {});
+    throw e;
+  } finally {
+    c.release();
   }
 }
 
-/** Creates the tables (once per server start) and fills a brand-new database with the starting menu and tables. */
 function ready() {
-  g.__abcReady ??= (async () => {
-    const schema = process.env.DATABASE_SCHEMA;
-    const c = await connect();
-    try {
-      // under the lock, so two servers starting at once don't both create tables / seed
-      await c.query(`BEGIN; SELECT pg_advisory_xact_lock(${LOCK_ID})`);
-      if (schema) await c.query(`CREATE SCHEMA IF NOT EXISTS ${ident(schema)}`);
-      await c.query(SCHEMA_SQL);
-      const seeded = await c.query(`SELECT 1 FROM app_settings WHERE key = 'seeded'`);
-      if (!seeded.rowCount) {
-        const now = Date.now();
-        const s: State = {
-          ...emptyState(),
-          menu: structuredClone(SEED_MENU).map((cat) => ({ ...cat, station: cat.station ?? stationOf(cat.id) })),
-          // five starter tables (1–4 seat 8, 5 seats 4); they get floor spots automatically
-          tableConfig: [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
-        };
-        await write(c, diff(rowsOf(emptyState(), now), rowsOf(s, now)));
-      }
-      await upsert(c, "app_settings", ["key"], [
-        { key: "seeded", value: "true" },
-        { key: "schema_version", value: String(SCHEMA_VERSION) },
-      ]);
-      await c.query("COMMIT");
-    } catch (e) {
-      await c.query("ROLLBACK").catch(() => {});
-      throw e;
-    } finally {
-      c.release();
-    }
-  })().catch((e) => {
+  g.__abcReady ??= ensureSchemaAndSeed(pool()).catch((e) => {
     g.__abcReady = undefined; // try again on the next request
     throw e;
   });
   return g.__abcReady;
+}
+
+function readyTenant(t: TenantRecord) {
+  const map = (g.__abcTenantReady ??= new Map());
+  let p = map.get(t.slug);
+  if (!p) {
+    p = ensureSchemaAndSeed(t.pool, t.name).catch((e) => {
+      map.delete(t.slug);
+      throw e;
+    });
+    map.set(t.slug, p);
+  }
+  return p;
 }
 
 const ident = (s: string) => {
@@ -131,13 +157,31 @@ export interface Scope {
   lock?: boolean;
 }
 
-const als = new AsyncLocalStorage<{ state: State }>();
+const als = new AsyncLocalStorage<{ state: State; pool: pg.Pool; tenant?: TenantRecord }>();
 
 /** The data for the current request. Only valid inside withStore(). */
 export function state(): State {
   const ctx = als.getStore();
   if (!ctx) throw new Error("state() was used outside withStore()");
   return ctx.state;
+}
+
+export function currentTenant(): TenantRecord | undefined {
+  return als.getStore()?.tenant;
+}
+
+async function resolveRequestTenant(): Promise<TenantRecord | undefined> {
+  try {
+    const h = await headers();
+    const fromHeader = h.get("x-tenant-slug")?.trim().toLowerCase();
+    const c = await cookies();
+    const fromCookie = c.get("abc_tenant")?.value?.trim().toLowerCase();
+    const slug = fromHeader || fromCookie;
+    if (!slug) return undefined;
+    return await resolveTenant(slug);
+  } catch {
+    return undefined;
+  }
 }
 
 const emptyState = (): State => ({
@@ -152,12 +196,28 @@ const emptyState = (): State => ({
   games: null,
 });
 
-/** Runs `fn` with the restaurant's data loaded, then saves whatever it changed. */
-export async function withStore<T>(scope: Scope, fn: () => T | Promise<T>): Promise<T> {
+/** The restaurant's free trial is over: everything except sign-in and paying is closed. */
+export class TrialEndedError extends Error {
+  constructor() {
+    super("This restaurant's free trial has ended — choose a plan to keep using it");
+  }
+}
+
+/**
+ * Runs `fn` with the restaurant's data loaded, then saves whatever it changed.
+ * `explicit` picks the restaurant directly (sign-in, registration) instead of from the request,
+ * and is allowed even when its trial has ended.
+ */
+export async function withStore<T>(scope: Scope, fn: () => T | Promise<T>, explicit?: TenantRecord): Promise<T> {
   await connection(); // request-time only: never baked into a prerendered page
-  await ready();
+  const tenant = explicit ?? (await resolveRequestTenant());
+  if (tenant && !explicit && trialEnded(tenant)) throw new TrialEndedError();
+  const targetPool = tenant ? tenant.pool : pool();
+  if (tenant) await readyTenant(tenant);
+  else await ready();
+
   const now = Date.now();
-  const client = await connect();
+  const client = await connect(targetPool);
   let open = false;
   try {
     const load = loadSql(scope, now);
@@ -168,7 +228,7 @@ export async function withStore<T>(scope: Scope, fn: () => T | Promise<T>): Prom
     const s = toState(results as unknown as pg.QueryResult[], scope, now);
     const before = rowsOf(s, now);
 
-    const out = await als.run({ state: s }, fn);
+    const out = await als.run({ state: s, pool: targetPool, tenant }, fn);
 
     const failed = out instanceof Response && out.status >= 400;
     const changes = failed ? [] : diff(before, rowsOf(s, now));
@@ -198,7 +258,14 @@ export async function withStore<T>(scope: Scope, fn: () => T | Promise<T>): Prom
  * Writes (non-GET) always take the lock; pass lock: true for a GET that changes shared data.
  */
 export function route<A extends [Request, ...unknown[]]>(scope: Scope, fn: (...args: A) => Response | Promise<Response>) {
-  return (...args: A) => withStore({ ...scope, lock: scope.lock || !["GET", "HEAD"].includes(args[0].method) }, () => fn(...args));
+  return async (...args: A) => {
+    try {
+      return await withStore({ ...scope, lock: scope.lock || !["GET", "HEAD"].includes(args[0].method) }, () => fn(...args));
+    } catch (e) {
+      if (e instanceof TrialEndedError) return Response.json({ error: e.message, trialEnded: true }, { status: 402 });
+      throw e;
+    }
+  };
 }
 
 /* ------------------------------------------------------------------ */

@@ -5,7 +5,7 @@ import { formatINR } from "@/lib/order";
 
 export const STATUS: Record<FloorStatus, { label: string; short: string; color: string }> = {
   free: { label: "Free", short: "Free", color: "#b9b9b3" },
-  seated: { label: "Looking at the menu", short: "Seated", color: "#3d7cc0" },
+  seated: { label: "Looking at the menu", short: "Seated", color: "#0ea5e9" },
   ordered: { label: "Order placed", short: "Ordered", color: "#3d7cc0" },
   cooking: { label: "Food cooking", short: "Cooking", color: "#e0a43a" },
   ready: { label: "Food ready", short: "Food ready", color: "#14a3a3" },

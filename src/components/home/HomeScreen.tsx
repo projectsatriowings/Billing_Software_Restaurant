@@ -14,7 +14,7 @@ import { CartSheet } from "./CartSheet";
 import { CategoryArc } from "./CategoryArc";
 import { DishCard } from "./DishCard";
 
-export function HomeScreen({ table, initialMenu }: { table: number; initialMenu: MenuView }) {
+export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
   const router = useRouter();
   const store = useTable(table);
   const [selected, setSelected] = useState(0);
@@ -27,6 +27,23 @@ export function HomeScreen({ table, initialMenu }: { table: number; initialMenu:
   const searchInput = useRef<HTMLInputElement>(null);
   // the live menu: edits from the counter and dishes the kitchen switched off (checked every 15 s)
   const live = useLive<MenuView>("/api/menu", 15_000);
+  // let the counter know a guest is at this table while the menu is open (every 30 s)
+  useEffect(() => {
+    let timer: ReturnType<typeof setInterval> | undefined;
+    const ping = () => void fetch(`/api/tables/${table}`, { cache: "no-store" }).catch(() => {});
+    const start = () => {
+      ping();
+      clearInterval(timer);
+      timer = setInterval(ping, 30_000);
+    };
+    const onVisibility = () => (document.hidden ? clearInterval(timer) : start());
+    start();
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [table]);
   const menu = live.data ?? initialMenu;
   const categories = menu.categories;
   const lookup = useMemo(() => indexMenu(categories), [categories]);
@@ -117,7 +134,7 @@ export function HomeScreen({ table, initialMenu }: { table: number; initialMenu:
               <UtensilsCrossed className="size-5" strokeWidth={2.2} />
             </div>
             <div className="text-center whitespace-nowrap">
-              <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">ABC Restaurant</h1>
+              <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">{shopName}</h1>
               <p className="text-[11.5px] font-medium text-ink/55">Table {table} · Dine-in</p>
             </div>
             <div className="pointer-events-auto flex justify-self-end gap-2">

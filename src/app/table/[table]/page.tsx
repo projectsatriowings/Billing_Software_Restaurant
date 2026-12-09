@@ -3,7 +3,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import { HomeScreen } from "@/components/home/HomeScreen";
-import { withStore } from "@/server/db";
+import { ShopPaused } from "@/components/ShopPaused";
+import { state, TrialEndedError, withStore } from "@/server/db";
 import { guestMenu } from "@/server/menu";
 
 export const metadata: Metadata = {
@@ -23,8 +24,16 @@ async function Menu({ params }: { params: PageProps<"/table/[table]">["params"] 
   const n = Number((await params).table);
   if (!Number.isInteger(n) || n < 1 || n > 999) notFound();
   await connection();
-  const menu = await withStore({}, () => guestMenu());
-  return <HomeScreen table={n} initialMenu={menu} />;
+  let menu;
+  let shopName: string | undefined;
+  try {
+    // the restaurant's own name from its bill settings (the demo store keeps its default)
+    [menu, shopName] = await withStore({}, () => [guestMenu(), state().settings.receipt?.name?.trim() || undefined] as const);
+  } catch (e) {
+    if (e instanceof TrialEndedError) return <ShopPaused />;
+    throw e;
+  }
+  return <HomeScreen table={n} initialMenu={menu} shopName={shopName} />;
 }
 
 function HomeSkeleton() {

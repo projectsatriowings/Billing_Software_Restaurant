@@ -13,7 +13,7 @@ import type { ItemStatus } from "@/lib/order";
 import type { BillDiscount, CounterOrder, CounterRound, CounterTable, CounterView, FloorStatus, KitchenTicket, KitchenView, LiveRound, PayMethod, ReportsView, TableView, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { DEFAULT_ROOMS, autoPlace, type FloorRoom } from "@/lib/layout";
 import { billOf } from "@/lib/order";
-import { resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
+import { cleanLogo, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
 import { startOfDay, startOfHour } from "./clock";
 import { newCode, state } from "./db";
 import { findDish, guestMenu, isOrderable, menuDishes, stationFor, stations } from "./menu";
@@ -750,6 +750,7 @@ export function counterAction(
     case "save-receipt": {
       const r = input.receipt ?? {};
       const sc = Number(r.serviceChargePct);
+      const prevLogo = s.settings.receipt?.logo;
       s.settings.receipt = {
         name: String(r.name ?? "").trim().slice(0, 60),
         tagline: String(r.tagline ?? "").trim().slice(0, 80),
@@ -760,6 +761,9 @@ export function counterAction(
         billPrefix: String(r.billPrefix ?? "").trim().toUpperCase().slice(0, 10),
         serviceChargePct: Number.isFinite(sc) ? Math.min(25, Math.max(0, sc)) : 5,
       };
+      // logo: left out = keep the current one, "" = remove it
+      const logo = r.logo === undefined ? prevLogo : cleanLogo(r.logo);
+      if (logo) s.settings.receipt.logo = logo;
       break;
     }
     default:

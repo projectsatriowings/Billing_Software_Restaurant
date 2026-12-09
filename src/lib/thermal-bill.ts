@@ -160,6 +160,8 @@ export const THERMAL_BILL_CSS = `
 .tb *{box-sizing:border-box;margin:0;padding:0}
 .tb-c{text-align:center}
 .tb-logo{width:34px;height:34px;border:2px solid #141414;margin:0 auto 6px;display:grid;place-items:center}
+.tb-logo.tb-img{width:56px;height:56px;border:0}
+.tb-logo.tb-img img{max-width:100%;max-height:100%;object-fit:contain;filter:grayscale(1) contrast(1.2)}
 .tb-name{font-size:21px;font-weight:800;letter-spacing:2px;line-height:1.15;text-transform:uppercase}
 .tb-tag{font-size:11px;font-weight:700;letter-spacing:.5px;text-transform:uppercase;margin-top:2px}
 .tb-addr{font-size:11.5px;margin-top:3px}
@@ -193,7 +195,11 @@ export function thermalBillHtml(bill: ThermalBillData) {
 
   return `<div class="tb">
   <div class="tb-c">
-    <div class="tb-logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2" stroke-linecap="round"><path d="${LOGO_PATH}"/></svg></div>
+    ${
+      shop.logo
+        ? `<div class="tb-logo tb-img"><img src="${esc(shop.logo)}" alt=""></div>`
+        : `<div class="tb-logo"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#141414" stroke-width="2" stroke-linecap="round"><path d="${LOGO_PATH}"/></svg></div>`
+    }
     <div class="tb-name">${esc(shop.name)}</div>
     ${shop.tagline ? `<div class="tb-tag">${esc(shop.tagline)}</div>` : ""}
     ${addressOf(bill).length ? `<div class="tb-addr">${addressOf(bill).map((l) => `<div>${esc(l)}</div>`).join("")}</div>` : ""}
@@ -256,6 +262,16 @@ ${thermalBillHtml(bill)}
 
 /** Renders the thermal receipt onto a crisp 2x canvas and downloads it as a PNG image. */
 export function downloadThermalBillPng(bill: ThermalBillData) {
+  // the shop logo is a picture: wait for it to load, then draw
+  if (bill.shop.logo) {
+    const img = new Image();
+    img.onload = () => drawBillPng(bill, img);
+    img.onerror = () => drawBillPng(bill, null);
+    img.src = bill.shop.logo;
+  } else drawBillPng(bill, null);
+}
+
+function drawBillPng(bill: ThermalBillData, logoImg: HTMLImageElement | null) {
   const W = 576; // 80 mm paper at 203 dpi
   const PAD = 26;
   const SCALE = 2;
@@ -325,6 +341,17 @@ export function downloadThermalBillPng(bill: ThermalBillData) {
   // logo
   const logoY = y;
   ops.push((c) => {
+    if (logoImg) {
+      const box = 64;
+      const k = Math.min(box / logoImg.width, box / logoImg.height);
+      const w = logoImg.width * k;
+      const h = logoImg.height * k;
+      c.save();
+      c.filter = "grayscale(1)";
+      c.drawImage(logoImg, (W - w) / 2, logoY + (box - h) / 2, w, h);
+      c.restore();
+      return;
+    }
     const s = 44;
     const x = (W - s) / 2;
     c.save();
@@ -338,7 +365,7 @@ export function downloadThermalBillPng(bill: ThermalBillData) {
     c.stroke(new Path2D(LOGO_PATH));
     c.restore();
   });
-  y += 52;
+  y += logoImg ? 72 : 52;
 
   // shop header
   const shop = bill.shop;

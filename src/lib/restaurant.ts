@@ -1,5 +1,5 @@
 // Restaurant details shown to customers and printed on thermal bills.
-// Defaults come from .env.local and can be overridden from /counter Shop Settings.
+// Stored per-tenant in the database and edited from /counter Shop Settings & Payments & Wi-Fi.
 
 export interface ShopReceiptSettings {
   name: string;
@@ -11,19 +11,30 @@ export interface ShopReceiptSettings {
   fssai: string;
   billPrefix: string;
   serviceChargePct: number;
+  /** shop logo as a small data: URL (PNG / JPEG / WebP) — printed on bills, shown on sign-in */
+  logo?: string;
 }
 
-const rawServiceCharge = Number(process.env.NEXT_PUBLIC_SERVICE_CHARGE_PCT ?? 5);
+const LOGO_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/;
+export const MAX_LOGO_CHARS = 300_000;
+
+/** A valid logo, undefined for "no logo"; throws for something that isn't a small image. */
+export function cleanLogo(v: unknown): string | undefined {
+  if (v === undefined || v === null || v === "") return undefined;
+  if (typeof v !== "string" || !LOGO_RE.test(v)) throw new Error("The logo should be a PNG or JPG picture");
+  if (v.length > MAX_LOGO_CHARS) throw new Error("The logo picture is too big — use a smaller one");
+  return v;
+}
 
 export const DEFAULT_RECEIPT_SETTINGS: ShopReceiptSettings = {
-  name: process.env.NEXT_PUBLIC_RESTAURANT_NAME ?? "ABC Restaurant",
-  tagline: process.env.NEXT_PUBLIC_RESTAURANT_TAGLINE ?? "GOOD FOOD. GREAT MEMORIES.",
-  address: process.env.NEXT_PUBLIC_RESTAURANT_ADDRESS ?? "",
-  phone: process.env.NEXT_PUBLIC_RESTAURANT_PHONE ?? "",
-  gstin: process.env.NEXT_PUBLIC_RESTAURANT_GSTIN ?? "",
-  fssai: process.env.NEXT_PUBLIC_RESTAURANT_FSSAI ?? "",
-  billPrefix: process.env.NEXT_PUBLIC_BILL_PREFIX ?? "ABC",
-  serviceChargePct: Number.isFinite(rawServiceCharge) ? Math.min(25, Math.max(0, rawServiceCharge)) : 5,
+  name: "ABC Restaurant",
+  tagline: "GOOD FOOD. GREAT MEMORIES.",
+  address: "",
+  phone: "",
+  gstin: "",
+  fssai: "",
+  billPrefix: "ABC",
+  serviceChargePct: 5,
 };
 
 export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> | null): ShopReceiptSettings {
@@ -37,14 +48,15 @@ export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> |
     fssai: override?.fssai !== undefined ? override.fssai.trim() : DEFAULT_RECEIPT_SETTINGS.fssai,
     billPrefix: override?.billPrefix?.trim() || DEFAULT_RECEIPT_SETTINGS.billPrefix,
     serviceChargePct: typeof sc === "number" && Number.isFinite(sc) ? Math.min(25, Math.max(0, sc)) : DEFAULT_RECEIPT_SETTINGS.serviceChargePct,
+    ...(typeof override?.logo === "string" && LOGO_RE.test(override.logo) ? { logo: override.logo } : {}),
   };
 }
 
 export const RESTAURANT = {
   name: DEFAULT_RECEIPT_SETTINGS.name,
   wifi: {
-    ssid: process.env.NEXT_PUBLIC_WIFI_SSID ?? "ABC_Guest",
-    password: process.env.NEXT_PUBLIC_WIFI_PASSWORD ?? "chaat2026",
+    ssid: "Guest_WiFi",
+    password: "",
   },
 };
 

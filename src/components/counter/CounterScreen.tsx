@@ -9,6 +9,7 @@ import { freeSpot, type Turn } from "@/lib/layout";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
 import { useLive, useServerNow } from "@/lib/use-live";
 import { CountUp } from "@/components/ui/CountUp";
+import { fetchStaff, resizeLogo, ShopMark, useHost, type TenantView } from "@/components/onboard/kit";
 import { PageSkeleton, useCounterSignOut } from "./CounterShell";
 import { FloorScene, type SceneTable } from "./FloorScene";
 import { FocusPanel } from "./FocusPanel";
@@ -17,7 +18,7 @@ import { STATUS, ago, attentionOf, rupees, type Attention } from "./status";
 
 const timeFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const greeting = (d: Date) => (d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening");
-const LEGEND = (["free", "ordered", "cooking", "ready", "eating", "bill", "cleaning"] as const).map((k) => ({ k, ...STATUS[k] }));
+const LEGEND = (["free", "seated", "ordered", "cooking", "ready", "eating", "bill", "cleaning"] as const).map((k) => ({ k, ...STATUS[k] }));
 
 interface Editing {
   /** the floor plan as it was when editing started */
@@ -638,12 +639,65 @@ function ShopSettingsModal({
 }) {
   const [form, setForm] = useState<ShopReceiptSettings>(initial);
   const [saving, setSaving] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [logoError, setLogoError] = useState<string | null>(null);
+  const host = useHost();
+  // registered restaurants (not the demo store) can also change their web address
+  const [tenant, setTenant] = useState<TenantView | null>(null);
+  const [slug, setSlug] = useState("");
+  const [slugMsg, setSlugMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [moving, setMoving] = useState(false);
+
+  useEffect(() => {
+    let alive = true;
+    fetchStaff()
+      .then((d) => {
+        if (!alive || d.mode !== "password" || !d.tenant) return;
+        setTenant(d.tenant);
+        setSlug(d.tenant.slug);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  const pickLogo = async (file: File | undefined) => {
+    if (!file) return;
+    setLogoError(null);
+    try {
+      const logo = await resizeLogo(file);
+      setForm((f) => ({ ...f, logo }));
+    } catch (err) {
+      setLogoError(err instanceof Error ? err.message : "Couldn't use that image");
+    }
+  };
+
+  const changeAddress = async () => {
+    if (!tenant || slug === tenant.slug) return;
+    if (!window.confirm(`Change your web address to /r/${slug}?\n\nQR codes already printed with the old address will stop working — print the new ones from the QR codes screen.`)) return;
+    setMoving(true);
+    setSlugMsg(null);
+    try {
+      const res = await fetch("/api/tenants/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ slug }) });
+      const json = (await res.json().catch(() => null)) as { error?: string; next?: string } | null;
+      if (!res.ok || !json?.next) throw new Error(json?.error ?? "Couldn't change the web address");
+      window.location.replace(json.next);
+    } catch (err) {
+      setSlugMsg({ ok: false, text: err instanceof Error ? err.message : "Couldn't change the web address" });
+      setMoving(false);
+    }
+  };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
       await onSave(form);
+      // keep the name in the platform's client list in step
+      if (tenant && form.name.trim() !== tenant.name) {
+        void fetch("/api/tenants/me", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: form.name }) }).catch(() => {});
+      }
     } finally {
       setSaving(false);
     }
@@ -663,7 +717,7 @@ function ShopSettingsModal({
         exit={{ scale: 0.96, y: 8 }}
         onSubmit={(e) => void submit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[440px] overflow-hidden rounded-3xl bg-white shadow-lift"
+        className="flex max-h-[calc(100dvh-2rem)] w-full max-w-[440px] flex-col overflow-hidden rounded-3xl bg-white shadow-lift"
       >
         <div className="flex items-center justify-between border-b border-line px-6 py-4">
           <div>
@@ -675,7 +729,36 @@ function ShopSettingsModal({
           </button>
         </div>
 
-        <div className="space-y-3.5 p-6 text-[13px]">
+        <div className="min-h-0 space-y-3.5 overflow-y-auto p-6 text-[13px]">
+          <div className="flex items-center gap-3.5">
+            <ShopMark name={form.name || "Shop"} logo={form.logo || null} size={64} />
+            <div>
+              <span className="block font-bold text-ink/80">Shop logo</span>
+              <span className="block text-[11.5px] font-medium text-muted">Printed on bills and shown on the sign-in screen</span>
+              <div className="mt-1.5 flex gap-2">
+                <button type="button" onClick={() => fileRef.current?.click()} className="h-8 rounded-full bg-ink px-3 text-[12px] font-bold text-white hover:bg-ink-soft">
+                  {form.logo ? "Change" : "Upload"}
+                </button>
+                {form.logo && (
+                  <button type="button" onClick={() => setForm({ ...form, logo: "" })} className="h-8 rounded-full border border-line bg-white px-3 text-[12px] font-bold hover:bg-line">
+                    Remove
+                  </button>
+                )}
+              </div>
+              {logoError && <span className="mt-1 block text-[11.5px] font-bold text-nonveg">{logoError}</span>}
+            </div>
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/webp"
+              className="hidden"
+              onChange={(e) => {
+                void pickLogo(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+          </div>
+
           <label className="block">
             <span className="mb-1 block font-bold text-ink/80">Shop / Restaurant Name</span>
             <input
@@ -774,6 +857,37 @@ function ShopSettingsModal({
               />
             </label>
           </div>
+
+          {tenant && (
+            <div className="rounded-2xl border border-line p-3.5">
+              <span className="mb-1 block font-bold text-ink/80">Web address (URL name)</span>
+              <div className="flex gap-2">
+                <div className="flex h-10 min-w-0 flex-1 items-center rounded-xl border border-line bg-surface px-3 focus-within:border-ink focus-within:bg-white">
+                  <span className="whitespace-nowrap font-mono text-[11.5px] text-muted">{host ? `${host}/r/` : "/r/"}</span>
+                  <input
+                    value={slug}
+                    onChange={(e) => {
+                      setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "").slice(0, 40));
+                      setSlugMsg(null);
+                    }}
+                    aria-label="Web address"
+                    className="min-w-0 flex-1 bg-transparent font-mono text-[12.5px] font-bold outline-none"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => void changeAddress()}
+                  disabled={moving || slug.length < 2 || slug === tenant.slug}
+                  className="h-10 rounded-xl bg-ink px-3.5 text-[12.5px] font-bold text-white hover:bg-ink-soft disabled:opacity-40"
+                >
+                  {moving ? "Changing…" : "Change"}
+                </button>
+              </div>
+              <span className={`mt-1 block text-[11.5px] font-medium ${slugMsg && !slugMsg.ok ? "font-bold text-nonveg" : "text-muted"}`}>
+                {slugMsg?.text ?? "Your QR codes open this link. Changing it means printing new QR codes."}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="flex gap-2 border-t border-line bg-surface px-6 py-4">

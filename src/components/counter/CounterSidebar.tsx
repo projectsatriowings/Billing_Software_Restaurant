@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, UtensilsCrossed, Wallet } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
+import { fetchStaff } from "@/components/onboard/kit";
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { href: "/counter", label: "Dashboard", icon: LayoutDashboard },
@@ -25,6 +26,17 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
   const path = usePathname();
   const [full, setFull] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  // a registered restaurant shows its own name; the demo store keeps the default
+  const [shopName, setShopName] = useState(RESTAURANT.name);
+  useEffect(() => {
+    let alive = true;
+    fetchStaff()
+      .then((d) => alive && d.tenant && setShopName(d.tenant.name))
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, []);
 
   useEffect(() => {
     const onFs = () => setFull(Boolean(document.fullscreenElement));
@@ -44,7 +56,7 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
           <path d="M24 14v-4M21 10h6" />
         </svg>
         <div>
-          <b className="block text-[15px] leading-tight font-extrabold tracking-tight md:text-[19px]">{RESTAURANT.name}</b>
+          <b className="block text-[15px] leading-tight font-extrabold tracking-tight md:text-[19px]">{shopName}</b>
           <small className="hidden text-[11px] font-semibold text-white/55 md:block">Counter</small>
         </div>
       </motion.div>

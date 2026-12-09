@@ -3,26 +3,49 @@
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { motion, useAnimationControls } from "motion/react";
 import { Loader2 } from "lucide-react";
+import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
+import { LoginScreen } from "@/components/onboard/LoginScreen";
+import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
 
 /**
- * Shows `children(onSignedOut)` once this device is signed in with the staff PIN,
- * otherwise a PIN pad. Used by the kitchen and the counter screens.
+ * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
+ * Registered restaurants sign in with email + password (and see the plans screen once the free
+ * trial ends); the demo store keeps the staff PIN pad. Used by the kitchen and the counter screens.
  */
 export function StaffGate({ title, icon, children }: { title: string; icon: ReactNode; children: (onSignedOut: () => void) => ReactNode }) {
-  const [staff, setStaff] = useState<boolean | null>(null);
+  const [info, setInfo] = useState<StaffInfo | null>(null);
+  const [plans, setPlans] = useState(false);
+
+  const load = useCallback(
+    () =>
+      fetchStaff()
+        .then(setInfo)
+        .catch(() => setInfo((i) => i ?? { staff: false, mode: "pin", tenant: null })),
+    [],
+  );
 
   useEffect(() => {
     let alive = true;
-    void fetch("/api/staff", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d: { staff: boolean }) => alive && setStaff(d.staff))
-      .catch(() => alive && setStaff(false));
+    fetchStaff()
+      .then((d) => alive && setInfo(d))
+      .catch(() => alive && setInfo({ staff: false, mode: "pin", tenant: null }));
+    // the trial can end while the screen is open: look again every 15 minutes
+    const timer = setInterval(() => alive && void load(), 15 * 60_000);
     return () => {
       alive = false;
+      clearInterval(timer);
     };
-  }, []);
+  }, [load]);
 
-  const signedOut = useCallback(() => setStaff(false), []);
+  const signedOut = useCallback(() => setInfo((i) => (i ? { ...i, staff: false } : i)), []);
+  const signOut = useCallback(() => {
+    void fetch("/api/staff", { method: "DELETE" }).finally(() => {
+      setPlans(false);
+      signedOut();
+    });
+  }, [signedOut]);
+
+  const staff = info?.staff ?? null;
 
   if (staff === null) {
     return (
@@ -45,7 +68,42 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
       </div>
     );
   }
-  return staff ? children(signedOut) : <PinScreen title={title} icon={icon} onDone={() => setStaff(true)} />;
+  const tenant = info!.tenant;
+  if (info!.mode === "password") {
+    if (!staff)
+      return (
+        <LoginScreen
+          inGate
+          tenant={tenant}
+          notice={info!.error ?? null}
+          onSignedIn={({ slug }) => {
+            // signed in to a different restaurant than this page: open that one
+            // (a full page load, so the new restaurant's cookie and data are picked up)
+            if (tenant && slug !== tenant.slug) window.location.replace(`/r/${slug}${window.location.pathname.replace(/^\/r\/[^/]+/, "")}`);
+            else void load();
+          }}
+        />
+      );
+    if (tenant?.locked) return <PlansScreen tenant={tenant} onPaid={() => void load()} onSignOut={signOut} />;
+    return (
+      <>
+        {children(signedOut)}
+        {tenant && <TrialPill tenant={tenant} onChoose={() => setPlans(true)} />}
+        {tenant && plans && (
+          <PlansScreen
+            tenant={tenant}
+            onClose={() => setPlans(false)}
+            onPaid={() => {
+              setPlans(false);
+              void load();
+            }}
+            onSignOut={signOut}
+          />
+        )}
+      </>
+    );
+  }
+  return staff ? children(signedOut) : <PinScreen title={title} icon={icon} onDone={() => void load()} />;
 }
 
 const key = "rise h-14 rounded-2xl bg-surface text-[20px] font-extrabold hover:-translate-y-0.5 hover:bg-leaf-50 hover:shadow-soft";

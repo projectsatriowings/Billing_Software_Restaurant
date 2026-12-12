@@ -60,6 +60,7 @@ export function MenuScreen() {
   const [cat, setCat] = useState<string>("all");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   // which dish the editor shows: an id, "new", or null = the first one on screen
   const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -90,24 +91,30 @@ export function MenuScreen() {
   );
 
   const all: Dish[] = useMemo(() => (v?.categories ?? []).flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id }))), [v]);
+  const catNames = useMemo(() => new Map((v?.categories ?? []).map((c) => [c.id, c.name])), [v]);
   const soldOut = useMemo(() => new Set(v?.soldOut ?? []), [v]);
+  const q = query.trim().replace(/\s+/g, " ").toLowerCase();
+  const category = (v?.categories ?? []).find((c) => c.id === cat) ?? null;
+
+  const shown = useMemo(
+    () =>
+      all.filter(
+        (d) =>
+          (!category || d.categoryId === category.id) &&
+          (!q || `${d.name} ${d.note} ${catNames.get(d.categoryId) ?? ""}`.replace(/\s+/g, " ").toLowerCase().includes(q)) &&
+          (filter === "all" ||
+            (filter === "veg" && d.isVeg) ||
+            (filter === "nonveg" && !d.isVeg) ||
+            (filter === "soldout" && soldOut.has(d.id)) ||
+            (filter === "hidden" && d.hidden)),
+      ),
+    [all, category, q, catNames, filter, soldOut],
+  );
 
   if (!v) {
     return <PageSkeleton error={live.error} cards={3} tiles={8} />;
   }
 
-  const category = v.categories.find((c) => c.id === cat) ?? null;
-  const q = query.trim().toLowerCase();
-  const shown = all.filter(
-    (d) =>
-      (!category || d.categoryId === category.id) &&
-      (!q || `${d.name} ${d.note}`.toLowerCase().includes(q)) &&
-      (filter === "all" ||
-        (filter === "veg" && d.isVeg) ||
-        (filter === "nonveg" && !d.isVeg) ||
-        (filter === "soldout" && soldOut.has(d.id)) ||
-        (filter === "hidden" && d.hidden)),
-  );
   const editing = picked === "new" ? null : (all.find((d) => d.id === picked) ?? shown[0] ?? null);
   const newIn = category?.id ?? v.categories[0]?.id ?? "";
 
@@ -137,22 +144,39 @@ export function MenuScreen() {
             </button>
           </header>
 
-          <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-[minmax(0,1fr)_440px] gap-4 2xl:grid-cols-[minmax(0,1fr)_500px]">
-            <div className="flex h-[76px] min-w-0 items-center gap-3 rounded-3xl bg-white pr-2 pl-5 shadow-soft transition-shadow duration-300 focus-within:shadow-lift focus-within:ring-2 focus-within:ring-leaf-500/40">
-              <Search className="size-5 shrink-0 text-muted" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search dishes…"
-                aria-label="Search dishes"
-                className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] font-semibold outline-none placeholder:text-muted"
-              />
-              {query && (
-                <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="grid size-8 shrink-0 animate-[pop-in_.3s_backwards] place-items-center rounded-full bg-surface hover:bg-line">
-                  <X className="size-3.5" />
-                </button>
-              )}
-              <div className="flex shrink-0 rounded-full bg-surface p-1">
+          <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_500px]">
+            <div className="flex min-h-[76px] min-w-0 flex-wrap items-center gap-2.5 rounded-3xl bg-white px-4 py-2 shadow-soft transition-shadow duration-300 focus-within:shadow-lift focus-within:ring-2 focus-within:ring-leaf-500/40 xl:flex-nowrap xl:pr-2 xl:pl-5 xl:py-0">
+              <div
+                onClick={() => searchRef.current?.focus()}
+                className="flex min-w-[160px] flex-1 cursor-text items-center gap-3"
+              >
+                <Search className="size-5 shrink-0 text-muted" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search dishes…"
+                  aria-label="Search dishes"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-11 w-full min-w-0 flex-1 bg-transparent text-[14.5px] font-semibold text-ink-text outline-none placeholder:text-muted"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery("");
+                      searchRef.current?.focus();
+                    }}
+                    className="grid size-8 shrink-0 animate-[pop-in_.3s_backwards] place-items-center rounded-full bg-surface hover:bg-line"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="no-scrollbar flex max-w-full shrink-0 overflow-x-auto rounded-full bg-surface p-1">
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}
@@ -220,9 +244,12 @@ export function MenuScreen() {
                 </span>
               </button>
               {shown.length === 0 && (
-                <p className="rise col-span-full -order-1 rounded-3xl bg-white/70 py-6 text-center text-[13px] font-semibold text-muted">
-                  {q ? `No dish matches “${query.trim()}”.` : filter !== "all" ? "Nothing here with this filter." : "No dishes in this category yet."}
-                </p>
+                <div className="rise col-span-full -order-1 rounded-3xl bg-white/70 py-8 text-center">
+                  <b className="block text-[14.5px] font-extrabold text-ink-text">No dishes found</b>
+                  <p className="mt-1 text-[12.5px] font-semibold text-muted">
+                    {q ? "Try searching with a different dish name." : filter !== "all" ? "Nothing here with this filter." : "No dishes in this category yet."}
+                  </p>
+                </div>
               )}
             </div>
 

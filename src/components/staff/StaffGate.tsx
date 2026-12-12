@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useAnimationControls } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
 import { LoginScreen } from "@/components/onboard/LoginScreen";
 import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
 import { applyThemeColor } from "@/lib/theme-color";
-import { ShopLoading, rememberShopMark } from "@/components/ShopLogo";
+import { SHOP_UPDATED, ShopLoading, ShopProvider, pageLabelOf, rememberShopMark, type ShopMarkInfo } from "@/components/ShopLogo";
 
 /**
  * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
@@ -26,8 +27,10 @@ export function StaffGate({
   icon: ReactNode;
   children: (onSignedOut: () => void) => ReactNode;
 }) {
+  const pathname = usePathname();
   const [info, setInfo] = useState<StaffInfo | null>(null);
   const [plans, setPlans] = useState(false);
+  const [liveEdit, setLiveEdit] = useState<{ slug: string | null; name?: string; logo?: string | null } | null>(null);
 
   const load = useCallback(
     () =>
@@ -55,8 +58,10 @@ export function StaffGate({
     [area],
   );
   const signOut = useCallback(() => {
+    rememberShopMark(null);
     void fetch(area === "kitchen" ? "/api/staff?area=kitchen" : "/api/staff", { method: "DELETE" }).finally(() => {
       setPlans(false);
+      setLiveEdit(null);
       signedOut();
     });
   }, [area, signedOut]);
@@ -65,25 +70,48 @@ export function StaffGate({
   const staff = info === null ? null : area === "kitchen" && info.mode === "password" ? Boolean(info.kitchen) : info.staff;
 
   useEffect(() => {
+    const onShopUpdated = (e: Event) => {
+      const m = (e as CustomEvent<Partial<ShopMarkInfo> | null>).detail;
+      if (!m) {
+        setLiveEdit(null);
+        return;
+      }
+      setLiveEdit((prev) => ({
+        slug: m.slug ?? prev?.slug ?? info?.tenant?.slug ?? null,
+        name: m.name ?? prev?.name,
+        logo: m.logo !== undefined ? m.logo : prev?.logo,
+      }));
+    };
+    window.addEventListener(SHOP_UPDATED, onShopUpdated);
+    return () => window.removeEventListener(SHOP_UPDATED, onShopUpdated);
+  }, [info?.tenant?.slug]);
+
+  const tenant = info?.tenant ?? null;
+  const activeName = (liveEdit && liveEdit.slug === (tenant?.slug ?? null) ? liveEdit.name : undefined) ?? tenant?.name ?? "";
+  const activeLogo = (liveEdit && liveEdit.slug === (tenant?.slug ?? null) && liveEdit.logo !== undefined ? liveEdit.logo : undefined) ?? tenant?.logo ?? null;
+
+  useEffect(() => {
     // every restaurant uses its own colour; the demo store (no tenant) uses the default green —
     // so a tab that switches between restaurants never keeps the previous one's colour
     if (!info) return;
     applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
-    // remember the logo, so the next loading screen shows it straight away
-    const t = info.tenant;
-    if (t) {
-      rememberShopMark({ slug: t.slug, name: t.name, logo: t.logo ?? null });
-      const base = document.title.split(" · ")[0] || "Counter";
-      document.title = `${base} · ${t.name}`;
+    if (tenant) {
+      rememberShopMark({ slug: tenant.slug, name: activeName || tenant.name, logo: activeLogo });
     }
-  }, [info]);
+  }, [info, tenant, activeName, activeLogo]);
+
+  useEffect(() => {
+    if (!info) return;
+    const label = pageLabelOf(pathname);
+    document.title = activeName ? `${activeName} | ${label}` : `${label} | Atriowings`;
+  }, [info, pathname, activeName]);
 
   if (staff === null) {
     return (
       <ShopLoading />
     );
   }
-  const tenant = info!.tenant;
+  const shopCtx = { slug: tenant?.slug ?? null, name: activeName, logo: activeLogo, loaded: info !== null };
   if (info!.mode === "password") {
     if (!staff)
       return (
@@ -105,7 +133,7 @@ export function StaffGate({
       );
     if (tenant?.locked) return <PlansScreen tenant={tenant} onPaid={() => void load()} onSignOut={signOut} />;
     return (
-      <>
+      <ShopProvider value={shopCtx}>
         {children(signedOut)}
         {tenant && <TrialPill tenant={tenant} onChoose={() => setPlans(true)} />}
         {tenant && plans && (
@@ -119,10 +147,10 @@ export function StaffGate({
             onSignOut={signOut}
           />
         )}
-      </>
+      </ShopProvider>
     );
   }
-  return staff ? children(signedOut) : <PinScreen title={title} icon={icon} onDone={() => void load()} />;
+  return staff ? <ShopProvider value={shopCtx}>{children(signedOut)}</ShopProvider> : <PinScreen title={title} icon={icon} onDone={() => void load()} />;
 }
 
 const key = "rise h-14 rounded-2xl bg-surface text-[20px] font-extrabold hover:-translate-y-0.5 hover:bg-leaf-50 hover:shadow-soft";

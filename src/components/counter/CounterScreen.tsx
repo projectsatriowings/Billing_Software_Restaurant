@@ -812,7 +812,7 @@ function ShopSettingsModal({
                 maxLength={10}
                 value={form.billPrefix}
                 onChange={(e) => setForm({ ...form, billPrefix: e.target.value.toUpperCase() })}
-                placeholder="ABC"
+                placeholder="BILL"
                 className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold uppercase outline-none focus:border-ink-text focus:bg-white"
               />
             </label>

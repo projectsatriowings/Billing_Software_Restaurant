@@ -6,8 +6,7 @@ import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
 import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, Store, UtensilsCrossed, Wallet } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
-import { fetchStaff } from "@/components/onboard/kit";
-import { LogoImage, SHOP_UPDATED, type ShopMarkInfo } from "@/components/ShopLogo";
+import { LogoImage, useShop } from "@/components/ShopLogo";
 
 const NAV: { href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { href: "/counter", label: "Dashboard", icon: LayoutDashboard },
@@ -28,31 +27,8 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
   const path = usePathname();
   const [full, setFull] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  // a registered restaurant shows its own name; the demo store keeps the default
-  const [shopName, setShopName] = useState(RESTAURANT.name);
-  const [logo, setLogo] = useState<string | null>(null);
-  useEffect(() => {
-    let alive = true;
-    fetchStaff()
-      .then((d) => {
-        if (!alive || !d.tenant) return;
-        setShopName(d.tenant.name);
-        setLogo(d.tenant.logo ?? null);
-      })
-      .catch(() => {});
-    // a new name or logo saved in Shop settings shows here at once
-    const onUpdate = (e: Event) => {
-      const m = (e as CustomEvent<Partial<ShopMarkInfo> | null>).detail;
-      if (!m) return;
-      if (m.name) setShopName(m.name);
-      if (m.logo !== undefined) setLogo(m.logo);
-    };
-    window.addEventListener(SHOP_UPDATED, onUpdate);
-    return () => {
-      alive = false;
-      window.removeEventListener(SHOP_UPDATED, onUpdate);
-    };
-  }, []);
+  const { name, logo, loaded } = useShop();
+  const shopName = name || (loaded ? RESTAURANT.name : "Loading…");
 
   useEffect(() => {
     const onFs = () => setFull(Boolean(document.fullscreenElement));

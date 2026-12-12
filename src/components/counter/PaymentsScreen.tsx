@@ -497,7 +497,7 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
           <input
             value={w.ssid}
             onChange={(e) => setW({ ...w, ssid: e.target.value })}
-            placeholder="ABC_Guest"
+            placeholder="Guest_WiFi"
             maxLength={32}
             className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />

@@ -10,6 +10,36 @@ const KEY = "atriowings:shop-mark";
 
 export type ShopMarkInfo = { slug: string | null; name: string; logo: string | null };
 
+export interface ActiveShop {
+  slug: string | null;
+  name: string;
+  logo: string | null;
+  loaded: boolean;
+}
+
+const ShopCtx = createContext<ActiveShop>({ slug: null, name: "", logo: null, loaded: false });
+export const ShopProvider = ShopCtx.Provider;
+export const useShop = () => useContext(ShopCtx);
+
+/** Maps any tenant route (/counter/..., /kitchen, /table/...) to a clean page label. */
+export function pageLabelOf(pathname: string): string {
+  const p = pathname.replace(/^\/r\/[^/]+/, "") || "/";
+  if (p === "/counter") return "Dashboard";
+  if (p === "/counter/takeaway") return "Takeaway";
+  if (p === "/counter/tables") return "Tables";
+  if (p === "/counter/menu") return "Menu";
+  if (p === "/counter/kitchen") return "Kitchen setup";
+  if (p === "/counter/reports") return "Reports";
+  if (p === "/counter/settings") return "Settings";
+  if (p === "/counter/shop") return "Shop settings";
+  if (p === "/kitchen") return "Kitchen";
+  if (/^\/table\/\d+\/orders$/.test(p)) return "Orders";
+  if (/^\/table\/\d+\/bill$/.test(p)) return "Bill";
+  if (/^\/table\/\d+\/play$/.test(p)) return "Games";
+  if (/^\/table\/\d+$/.test(p)) return "Menu";
+  return "Atriowings";
+}
+
 /** The restaurant's address on this page (/r/<slug>/…), if it has one. */
 const pageSlug = () => window.location.pathname.match(/^\/r\/([^/]+)/)?.[1] ?? null;
 

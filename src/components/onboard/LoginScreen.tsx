@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, ChefHat, Eye, EyeOff, Loader2, MonitorSmartphone } from "lucide-react";
 import { AUTH_PLUM_THEME, daysLeftText, dayText, Field, inputCls, ShopMark, SidePanel, useHost, type TenantView } from "./kit";
+import { rememberShopMark } from "@/components/ShopLogo";
 
 type View = "counter" | "kitchen";
 
@@ -68,6 +69,7 @@ export function LoginScreen({
       } catch {
         /* ignore */
       }
+      rememberShopMark(null);
       onSignedIn({ slug: json.slug, view });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't sign in");

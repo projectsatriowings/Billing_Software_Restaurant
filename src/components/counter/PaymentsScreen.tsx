@@ -95,7 +95,7 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
   const dirty = JSON.stringify(p) !== JSON.stringify(saved);
   useUnsavedGuard(dirty);
   const upiOk = UPI_ID.test(p.upiId.trim());
-  const upiError = p.upiId.trim() && !upiOk ? "Looks like name@bank — e.g. abcrestaurant@okhdfcbank" : null;
+  const upiError = p.upiId.trim() && !upiOk ? "Looks like name@bank — e.g. yourshop@okhdfcbank" : null;
   const needsUpi = p.live && p.methods.upi && !upiOk;
   const noMethod = !p.methods.upi && !p.methods.card && !p.methods.cash;
 
@@ -148,24 +148,28 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
 
       {/* UPI */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Your UPI ID" hint={upiError ?? "Guests' UPI payments go to the bank account linked to it"} error={Boolean(upiError) || needsUpi}>
+        <Field
+          label="Your UPI ID"
+          hint={upiError ?? (!p.upiId.trim() ? "Add your UPI ID to accept UPI payments." : "Guests' UPI payments go to the bank account linked to it")}
+          error={Boolean(upiError) || needsUpi}
+        >
           <input
             value={p.upiId}
             onChange={(e) => setP({ ...p, upiId: e.target.value })}
-            placeholder="abcrestaurant@okhdfcbank"
+            placeholder="yourshop@bank"
             autoComplete="off"
             spellCheck={false}
             maxLength={100}
-            className="h-12 w-full rounded-2xl bg-surface px-4 font-mono text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
+            className="h-12 w-full rounded-2xl bg-surface px-4 font-mono text-[14.5px] font-bold outline-none placeholder:font-sans placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />
         </Field>
         <Field label="Name guests see in their UPI app" hint="Usually the shop name on your bank account">
           <input
             value={p.payeeName}
             onChange={(e) => setP({ ...p, payeeName: e.target.value })}
-            placeholder={shopName}
+            placeholder="e.g. Your shop name"
             maxLength={50}
-            className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
+            className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />
         </Field>
       </div>
@@ -177,7 +181,10 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
           const cardHint =
             id === "card" && initial.pos?.connected
               ? `Connected: ${initial.pos.deviceName || posProviderLabel(initial.pos.provider)} · TID ${initial.pos.terminalId}`
-              : where;
+              : id === "upi" && !upiOk
+                ? "Add your UPI ID above to accept UPI payments"
+                : where;
+          const blockedLiveUpi = id === "upi" && p.live && !upiOk;
           return (
             <li key={id} className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white">
@@ -185,9 +192,16 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
               </span>
               <span className="min-w-0 flex-1">
                 <b className="block text-[14px] font-extrabold">{label}</b>
-                <span className="block truncate text-[12px] font-semibold text-muted">{cardHint}</span>
+                <span className={`block truncate text-[12px] font-semibold ${id === "upi" && needsUpi ? "text-nonveg" : "text-muted"}`}>{cardHint}</span>
               </span>
-              <Switch on={p.methods[id]} label={`Take ${label}`} onChange={(on) => setP({ ...p, methods: { ...p.methods, [id]: on } })} />
+              <Switch
+                on={blockedLiveUpi ? false : p.methods[id]}
+                label={`Take ${label}`}
+                onChange={(on) => {
+                  if (blockedLiveUpi && on) return;
+                  setP({ ...p, methods: { ...p.methods, [id]: on } });
+                }}
+              />
             </li>
           );
         })}

@@ -71,7 +71,11 @@ export function StaffGate({
     applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
     // remember the logo, so the next loading screen shows it straight away
     const t = info.tenant;
-    if (t) rememberShopMark({ slug: t.slug, name: t.name, logo: t.logo ?? null });
+    if (t) {
+      rememberShopMark({ slug: t.slug, name: t.name, logo: t.logo ?? null });
+      const base = document.title.split(" · ")[0] || "Counter";
+      document.title = `${base} · ${t.name}`;
+    }
   }, [info]);
 
   if (staff === null) {

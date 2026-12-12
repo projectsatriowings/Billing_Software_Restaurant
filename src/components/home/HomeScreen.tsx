@@ -15,7 +15,7 @@ import { CartSheet } from "./CartSheet";
 import { CategoryArc } from "./CategoryArc";
 import { DishCard } from "./DishCard";
 
-export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
+export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
   const router = useRouter();
   const store = useTable(table);
   const [selected, setSelected] = useState(0);

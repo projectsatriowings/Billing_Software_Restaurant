@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { TakeawayScreen } from "@/components/counter/TakeawayScreen";
 
 export const metadata: Metadata = {
-  title: "Takeaway · ABC Restaurant",
+  title: "Takeaway · Atriowings",
 };
 
 // Staff screens draw only after the PIN check in the browser, so Next can't pre-check instant navigation here.

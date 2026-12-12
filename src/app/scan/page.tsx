@@ -4,7 +4,7 @@ import { ScanPrompt } from "@/components/ScanPrompt";
 import { withStore } from "@/server/db";
 import { shopName } from "@/server/shop";
 
-export const metadata: Metadata = { title: "Scan your table's QR · ABC Restaurant" };
+export const metadata: Metadata = { title: "Scan your table's QR · Atriowings" };
 
 /** Landing page when no table is open yet, or after an old QR code was scanned (?old=1). */
 export default function ScanPage({ searchParams }: PageProps<"/scan">) {

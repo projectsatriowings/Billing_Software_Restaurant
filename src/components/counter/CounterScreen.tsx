@@ -766,7 +766,7 @@ function ShopSettingsModal({
               required
               value={form.name}
               onChange={(e) => setForm({ ...form, name: e.target.value })}
-              placeholder="e.g. ABC Restaurant"
+              placeholder="e.g. Spice Garden"
               className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>

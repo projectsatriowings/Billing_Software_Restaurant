@@ -126,7 +126,7 @@ export async function registerRestaurant(input: RegistrationInput): Promise<Tena
       // no tables yet: the restaurant adds its own in Counter → Tables & QR (the first-time guide shows how)
       if (shop.upiId) {
         try {
-          savePayments({ upiId: shop.upiId, payeeName: shop.name });
+          savePayments({ upiId: shop.upiId, payeeName: shop.name, methods: { upi: true, card: true, cash: true } });
         } catch {
           /* a UPI ID the payments screen doesn't accept: they can add it there later */
         }

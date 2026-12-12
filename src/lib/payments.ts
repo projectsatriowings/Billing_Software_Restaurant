@@ -59,7 +59,7 @@ export const posProviderLabel = (id: PosProvider) => POS_PROVIDERS.find((p) => p
 export interface PaymentSettings {
   /** false = test mode (demo payments) · true = real payments, confirmed by the counter */
   live: boolean;
-  /** the shop's UPI ID, e.g. abcrestaurant@okhdfcbank — guests' UPI payments go to its bank account */
+  /** the shop's UPI ID, e.g. yourshop@okhdfcbank — guests' UPI payments go to its bank account */
   upiId: string;
   /** the name UPI apps show the guest */
   payeeName: string;
@@ -73,7 +73,7 @@ export const DEFAULT_PAYMENTS: PaymentSettings = {
   live: false,
   upiId: "",
   payeeName: "",
-  methods: { upi: true, card: true, cash: true },
+  methods: { upi: false, card: true, cash: true },
   pos: DEFAULT_POS,
 };
 

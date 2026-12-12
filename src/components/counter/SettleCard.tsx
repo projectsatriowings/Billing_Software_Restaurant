@@ -77,6 +77,7 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
   const method: PayMethod = allowed(picked?.table === t.table ? picked.method : undefined) ?? allowed(claimed) ?? methods[0]?.id ?? "cash";
   const setMethod = (m: PayMethod) => setPicked({ table: t.table, method: m });
   const upiQr = payments.live && method === "upi" && canShowUpi(payments);
+  const upiMissing = payments.live && method === "upi" && !canShowUpi(payments);
   const posReady = payments.live && method === "card" && canUsePos(payments);
   const modeNote = payments.live ? "" : " · test mode";
   const bill = buildThermalBillData({
@@ -207,17 +208,23 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
             )}
             <button
               type="button"
-              disabled={busy || methods.length === 0}
+              disabled={busy || methods.length === 0 || upiMissing}
               onClick={() => (posReady ? setPosOpen(true) : void collectAndShowBill())}
               className="flex h-11 items-center gap-2 rounded-[14px] bg-leaf-500 px-4 text-[14px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_45%,transparent)] disabled:opacity-60"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {posReady ? "POS" : "Collect"}
             </button>
           </div>
-          <p className="mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
-            {breakdown}
-            {modeNote}
-          </p>
+          {upiMissing ? (
+            <p className="mt-1.5 text-center text-[11px] font-bold text-[#ffb4a9]">
+              UPI not set up — add your UPI ID in Payments &amp; Wi-Fi
+            </p>
+          ) : (
+            <p className="mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
+              {breakdown}
+              {modeNote}
+            </p>
+          )}
         </div>
       )}
     </div>

@@ -60,8 +60,15 @@ export async function GET(req: Request) {
       tenant: await tenantView(t, kitchenLogin),
     });
   } catch (e) {
-    // unknown or suspended restaurant: show the message on the sign-in screen
-    return Response.json({ staff: false, kitchen: false, mode: "password", tenant: null, error: e instanceof Error ? e.message : "Restaurant not found" });
+    // unknown or suspended restaurant: clear stale abc_tenant cookie if it wasn't from /r/<slug>
+    const headers = new Headers();
+    if (!req.headers.get("x-tenant-slug")) {
+      headers.append("Set-Cookie", "abc_tenant=; Path=/; Max-Age=0; SameSite=Lax");
+    }
+    return Response.json(
+      { staff: false, kitchen: false, mode: "password", tenant: null, error: e instanceof Error ? e.message : "Restaurant not found" },
+      { headers },
+    );
   }
 }
 

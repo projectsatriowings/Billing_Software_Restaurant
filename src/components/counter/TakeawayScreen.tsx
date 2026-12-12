@@ -117,6 +117,7 @@ export function TakeawayScreen() {
   const methods = METHODS.filter((m) => v.payments.methods[m.id]);
   const method = methods.some((m) => m.id === picked) ? picked : (methods[0]?.id ?? "cash");
   const upiQr = v.payments.live && method === "upi" && canShowUpi(v.payments);
+  const upiMissing = v.payments.live && method === "upi" && !canShowUpi(v.payments);
   const posReady = v.payments.live && method === "card" && canUsePos(v.payments);
 
   const today = v.orders;
@@ -306,7 +307,7 @@ export function TakeawayScreen() {
               </div>
               <button
                 type="button"
-                disabled={busy || items === 0 || Boolean(blocked) || methods.length === 0}
+                disabled={busy || items === 0 || Boolean(blocked) || methods.length === 0 || upiMissing}
                 onClick={() => (upiQr ? setUpiOpen(true) : posReady ? setPosOpen(true) : void place())}
                 className="relative mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-leaf-500 text-[14.5px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_45%,transparent)] disabled:opacity-50 disabled:hover:bg-leaf-500 disabled:hover:shadow-none"
               >
@@ -319,9 +320,15 @@ export function TakeawayScreen() {
                       : `Collect ${formatINR(total)} & send to kitchen`
                   : "Add dishes to bill"}
               </button>
-              <p className="relative mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
-                {v.payments.live ? "Collect once the money is in" : "Test mode — no real charge"} · the bill shows Token #{v.nextToken}
-              </p>
+              {upiMissing ? (
+                <p className="relative mt-1.5 text-center text-[11px] font-bold text-[#ffb4a9]">
+                  UPI not set up — add your UPI ID in Payments &amp; Wi-Fi
+                </p>
+              ) : (
+                <p className="relative mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
+                  {v.payments.live ? "Collect once the money is in" : "Test mode — no real charge"} · the bill shows Token #{v.nextToken}
+                </p>
+              )}
             </div>
           </aside>
         </section>

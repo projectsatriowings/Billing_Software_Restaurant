@@ -3,6 +3,7 @@
 
 import type { PayMethod } from "@/lib/api-types";
 import {
+  canShowUpi,
   DEFAULT_PAYMENTS,
   DEFAULT_POS,
   POS_CONNECTIONS,
@@ -23,7 +24,12 @@ export interface WifiSettings {
   show: boolean;
 }
 
-export const wifiSettings = (): WifiSettings => state().settings.wifi ?? { ssid: RESTAURANT.wifi.ssid, password: RESTAURANT.wifi.password, show: true };
+export const wifiSettings = (): WifiSettings =>
+  state().settings.wifi ?? {
+    ssid: currentTenant() ? "" : RESTAURANT.wifi.ssid,
+    password: RESTAURANT.wifi.password,
+    show: !currentTenant(),
+  };
 
 /** What guests see, or null when the shop doesn't share its Wi-Fi. */
 export function guestWifi() {
@@ -42,9 +48,13 @@ export function paymentSettings(): PaymentSettings {
   };
 }
 
-/** Throws when the shop has switched this way of paying off. */
+/** Throws when the shop has switched this way of paying off or UPI is not configured in live mode. */
 export function checkMethod(method: PayMethod) {
-  if (!paymentSettings().methods[method]) throw new Error(`${method.toUpperCase()} isn't taken here — choose another way to pay`);
+  const p = paymentSettings();
+  if (!p.methods[method]) throw new Error(`${method.toUpperCase()} isn't taken here — choose another way to pay`);
+  if (method === "upi" && p.live && !canShowUpi(p)) {
+    throw new Error("UPI not set up — add your UPI ID in Payments & Wi-Fi");
+  }
 }
 
 export interface ShopSettingsView {
@@ -127,7 +137,7 @@ export function savePayments(input: Partial<PaymentSettings>) {
   if (upiId && !UPI_ID.test(upiId)) throw new Error("That UPI ID doesn't look right — it's like name@bank");
   if (payeeName.length > 50) throw new Error("Keep the payee name under 50 letters");
   const live = Boolean(input.live);
-  if (live && methods.upi && !upiId) throw new Error("Add the shop's UPI ID, or switch UPI off, before taking real payments");
+  if (live && methods.upi && !upiId) throw new Error("Add your UPI ID to accept UPI payments.");
   const pos = input.pos ? cleanPos(input.pos, current.pos ?? DEFAULT_POS) : (current.pos ?? DEFAULT_POS);
   state().settings.payments = { live, upiId, payeeName: payeeName || "", methods, pos };
 }

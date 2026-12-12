@@ -34,13 +34,13 @@ export function cleanLogo(v: unknown): string | undefined {
 }
 
 export const DEFAULT_RECEIPT_SETTINGS: ShopReceiptSettings = {
-  name: "ABC Restaurant",
-  tagline: "GOOD FOOD. GREAT MEMORIES.",
+  name: "Your Restaurant",
+  tagline: "",
   address: "",
   phone: "",
   gstin: "",
   fssai: "",
-  billPrefix: "ABC",
+  billPrefix: "BILL",
   cgstPct: 2.5,
   sgstPct: 2.5,
   serviceChargePct: 5,
@@ -72,7 +72,7 @@ export function resolveReceiptSettings(override?: Partial<ShopReceiptSettings> |
 export const RESTAURANT = {
   name: DEFAULT_RECEIPT_SETTINGS.name,
   wifi: {
-    ssid: "Guest_WiFi",
+    ssid: "",
     password: "",
   },
 };

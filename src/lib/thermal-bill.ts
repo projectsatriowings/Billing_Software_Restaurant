@@ -66,7 +66,7 @@ export function buildThermalBillData(input: {
   const yy = String(d.getFullYear()).slice(-2);
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const code = (input.sessionId || `${input.table}000`).replace(/[^a-zA-Z0-9]/g, "").slice(0, 4).toUpperCase().padStart(4, "0");
-  const prefix = (input.shop.billPrefix || "ABC").toUpperCase();
+  const prefix = (input.shop.billPrefix || "BILL").toUpperCase();
   const takeaway = input.takeaway !== undefined;
   const tableNo = takeaway ? "—" : `T-${String(input.table).padStart(2, "0")}`;
   const tokenNo = takeaway ? `#${input.takeaway}` : code.slice(0, 3);

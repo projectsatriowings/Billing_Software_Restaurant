@@ -5,7 +5,7 @@ import { OrdersScreen } from "@/components/orders/OrdersScreen";
 import { getMascotClips } from "@/lib/mascot-clips";
 
 export const metadata: Metadata = {
-  title: "Your order · ABC Restaurant",
+  title: "Your order · Atriowings",
 };
 
 export default function OrdersPage({ params }: PageProps<"/table/[table]/orders">) {

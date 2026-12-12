@@ -11,7 +11,7 @@ import { DEFAULT_DARK_COLOR, DEFAULT_THEME_COLOR, applyThemeColor, darkShades, e
 import { useLive } from "@/lib/use-live";
 import type { ShopSettingsView } from "@/server/shop";
 import { ShopMark, passwordScore, resizeLogo, useHost } from "@/components/onboard/kit";
-import { PageSkeleton, useCounterSignOut } from "./CounterShell";
+import { PageSkeleton, useCounterSignOut, useUnsavedGuard } from "./CounterShell";
 import { Field } from "./PaymentsScreen";
 import { startTour } from "./GuideTour";
 
@@ -92,14 +92,12 @@ export function ShopSettingsScreen() {
             <Compass className="size-[18px]" /> Show the guide again
           </button>
         </header>
-        <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <ShopDetails initial={v.receipt} registered={v.registered} post={post} />
-          <BillPreviewCard receipt={v.receipt} />
-          {v.registered && (
-            <div className="xl:col-span-2">
-              <AccountCard onToast={setToast} />
-            </div>
-          )}
+          <div className="flex flex-col gap-5">
+            <BillPreviewCard receipt={v.receipt} />
+            {v.registered && <AccountCard onToast={setToast} />}
+          </div>
         </div>
       </main>
 
@@ -295,6 +293,7 @@ function ShopDetails({ initial, registered, post }: { initial: ShopReceiptSettin
   const [suggestions, setSuggestions] = useState<string[]>([]);
   const fileRef = useRef<HTMLInputElement>(null);
   const dirty = JSON.stringify(f) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
   const set = <K extends keyof ShopForm>(k: K, val: ShopForm[K]) => setF((p) => ({ ...p, [k]: val }));
 
   useEffect(() => {
@@ -534,7 +533,7 @@ function BillPreviewCard({ receipt }: { receipt: ShopReceiptSettings }) {
     <section style={{ "--i": 2 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
       <CardTitle Icon={ReceiptText} title="How your bill looks" sub="The top of every printed bill, from your saved details" />
 
-      <div className="mt-5 grid flex-1 place-items-center rounded-2xl bg-surface p-5">
+      <div className="mt-4 grid place-items-center rounded-2xl bg-surface p-5">
         <SampleBill receipt={receipt} />
       </div>
 
@@ -660,6 +659,10 @@ function AccountCard({ onToast }: { onToast: (text: string) => void }) {
     };
   }, []);
 
+  const emailChanged = Boolean(acct) && f.email.trim().toLowerCase() !== acct!.email.toLowerCase();
+  const dirty = Boolean(acct) && (f.ownerName !== acct!.ownerName || f.placeType !== acct!.placeType || emailChanged || Boolean(pw.next));
+  useUnsavedGuard(dirty);
+
   if (!acct) {
     return (
       <section className="rise rounded-3xl bg-white p-6 shadow-soft">
@@ -668,8 +671,6 @@ function AccountCard({ onToast }: { onToast: (text: string) => void }) {
     );
   }
 
-  const emailChanged = f.email.trim().toLowerCase() !== acct.email.toLowerCase();
-  const dirty = f.ownerName !== acct.ownerName || f.placeType !== acct.placeType || emailChanged || Boolean(pw.next);
   const needsCurrent = emailChanged || Boolean(pw.next);
   const score = passwordScore(pw.next);
   const problem =
@@ -730,7 +731,7 @@ function AccountCard({ onToast }: { onToast: (text: string) => void }) {
     <section style={{ "--i": 3 } as CSSProperties} className="rise rounded-3xl bg-white p-6 shadow-soft">
       <CardTitle Icon={UserRound} title="Owner & login" sub="Who owns the shop, and the email and password used to sign in on the counter and kitchen" />
 
-      <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-3">
+      <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-3">
           <Field label="Owner's name">
             <input value={f.ownerName} onChange={(e) => setF({ ...f, ownerName: e.target.value })} maxLength={60} className={input} />
@@ -774,7 +775,7 @@ function AccountCard({ onToast }: { onToast: (text: string) => void }) {
           </Field>
         </div>
 
-        <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 sm:col-span-2">
           <div className="rounded-2xl bg-surface p-3.5">
             <span className="flex items-center gap-2 text-[12.5px] font-bold text-muted">
               <Globe className="size-4" /> Web address

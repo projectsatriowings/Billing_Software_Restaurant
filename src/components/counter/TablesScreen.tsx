@@ -91,7 +91,7 @@ export function TablesScreen() {
   const shown = rows.find((t) => t.table === picked) ?? rows[0] ?? null;
   const seats = rows.reduce((n, t) => n + t.seats, 0);
   // Wi-Fi comes from Payments & Wi-Fi; with none shared there, the card shows the "order from your phone" line
-  const cardOf = (t: Row): CardData => ({ ...t, restaurant: v.restaurant, wifi: v.wifi, showWifi: showWifi && Boolean(v.wifi.ssid), showSeats });
+  const cardOf = (t: Row): CardData => ({ ...t, restaurant: v.restaurant, logo: v.logo, wifi: v.wifi, showWifi: showWifi && Boolean(v.wifi.ssid), showSeats });
   const sheet = printing ? rows.filter((t) => printing.includes(t.table)).map(cardOf) : [];
 
   return (
@@ -145,6 +145,7 @@ export function TablesScreen() {
                     key={t.table}
                     i={i + 2}
                     t={t}
+                    logo={v.logo}
                     now={now}
                     active={shown?.table === t.table}
                     onPick={() => setPicked(t.table)}
@@ -504,8 +505,9 @@ function Pill({ color, bg, label }: { color: string; bg: string; label: string }
   );
 }
 
-function TableTile({ t, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
+function TableTile({ t, logo, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
   t: Row;
+  logo?: string | null;
   i: number;
   now: number;
   active: boolean;
@@ -526,11 +528,20 @@ function TableTile({ t, i, now, active, onPick, onEdit, onPrint, onNewCode }: {
     >
       <div className="relative size-[84px] shrink-0 rounded-2xl bg-white p-1.5 shadow-[0_0_0_1.5px_var(--color-line)] transition-transform duration-300 group-hover:scale-[1.04] group-hover:-rotate-2 2xl:size-[100px]">
         <QrSvg text={t.url} className="size-full" />
-        <span className="absolute top-1/2 left-1/2 grid size-6 -translate-1/2 place-items-center rounded-lg border-[3px] border-white bg-leaf-500 text-white 2xl:size-7">
-          <svg className="size-3 2xl:size-3.5" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
-            <path d="M6 34h36" />
-            <path d="M10 34a14 14 0 0 1 28 0" />
-          </svg>
+        <span
+          className={`absolute top-1/2 left-1/2 grid size-6 -translate-1/2 place-items-center overflow-hidden rounded-lg border-[3px] border-white 2xl:size-7 ${
+            logo ? "bg-white" : "bg-leaf-500 text-white"
+          }`}
+        >
+          {logo ? (
+            // eslint-disable-next-line @next/next/no-img-element -- a data: URL the shop uploaded
+            <img src={logo} alt="" className="size-full object-contain" />
+          ) : (
+            <svg className="size-3 2xl:size-3.5" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="5" strokeLinecap="round" aria-hidden="true">
+              <path d="M6 34h36" />
+              <path d="M10 34a14 14 0 0 1 28 0" />
+            </svg>
+          )}
         </span>
       </div>
       <div className="min-w-0 overflow-hidden">

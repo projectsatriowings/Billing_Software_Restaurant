@@ -3,7 +3,27 @@
 import { useEffect, useState, type CSSProperties } from "react";
 import { Check, Copy, Eye, EyeOff, KeyRound, LogOut, MonitorPlay } from "lucide-react";
 
-type View = { available: boolean; shopId: string | null; pinSet: boolean; updatedAt: number | null };
+export type KitchenLoginView = { available: boolean; shopId: string | null; pinSet: boolean; updatedAt: number | null };
+type View = KitchenLoginView;
+
+/**
+ * Loads what the Kitchen login card shows. The Kitchen setup page waits for it together with its
+ * own data, so the card is there from the first frame instead of popping in a moment later.
+ */
+export function useKitchenLogin(): KitchenLoginView | null {
+  const [v, setV] = useState<KitchenLoginView | null>(null);
+  useEffect(() => {
+    let alive = true;
+    fetch("/api/counter/kitchen-login", { cache: "no-store" })
+      .then((r) => (r.ok ? (r.json() as Promise<KitchenLoginView>) : null))
+      .then((d) => alive && setV(d ?? { available: false, shopId: null, pinSet: false, updatedAt: null }))
+      .catch(() => alive && setV({ available: false, shopId: null, pinSet: false, updatedAt: null }));
+    return () => {
+      alive = false;
+    };
+  }, []);
+  return v;
+}
 
 const when = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
 
@@ -11,8 +31,8 @@ const when = (ms: number) => new Date(ms).toLocaleDateString("en-IN", { day: "nu
  * Counter → Kitchen setup: the kitchen screen's own sign-in. The owner makes a Kitchen PIN here;
  * kitchen staff sign in with the Shop ID + that PIN, which opens only the kitchen screen.
  */
-export function KitchenLoginCard({ onToast }: { onToast: (text: string) => void }) {
-  const [v, setV] = useState<View | null>(null);
+export function KitchenLoginCard({ initial, onToast }: { initial: KitchenLoginView; onToast: (text: string) => void }) {
+  const [v, setV] = useState<View>(initial);
   const [editing, setEditing] = useState(false);
   const [pin, setPin] = useState("");
   const [show, setShow] = useState(false);
@@ -20,18 +40,7 @@ export function KitchenLoginCard({ onToast }: { onToast: (text: string) => void 
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
 
-  useEffect(() => {
-    let alive = true;
-    fetch("/api/counter/kitchen-login", { cache: "no-store" })
-      .then((r) => (r.ok ? (r.json() as Promise<View>) : null))
-      .then((d) => alive && d && setV(d))
-      .catch(() => {});
-    return () => {
-      alive = false;
-    };
-  }, []);
-
-  if (!v?.available) return null; // demo store / PIN-only shops: one staff PIN for both screens
+  if (!v.available) return null; // demo store / PIN-only shops: one staff PIN for both screens
 
   const send = async (payload: Record<string, unknown>, done: string) => {
     setBusy(true);

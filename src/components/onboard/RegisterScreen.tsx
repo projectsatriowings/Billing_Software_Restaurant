@@ -4,9 +4,10 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "rea
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowRight, Check, ChevronDown, Eye, EyeOff, ImagePlus, Loader2, Lock, Upload, X } from "lucide-react";
+import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, FileText, ImagePlus, Loader2, Lock, Upload, X } from "lucide-react";
+import { LEGAL_UPDATED, PRIVACY_SECTIONS, TERMS_SECTIONS } from "@/lib/legal";
 import { TRIAL_DAYS } from "@/lib/plans";
-import { Field, inputCls, passwordScore, resizeLogo, ShopMark, SidePanel, useHost } from "./kit";
+import { AUTH_PLUM_THEME, Field, inputCls, passwordScore, resizeLogo, ShopMark, SidePanel, useHost } from "./kit";
 
 const PLACE_TYPES = ["Restaurant", "Cafe", "Bakery & sweets", "Fast food / Quick service", "Bar & lounge", "Cloud kitchen", "Food court stall", "Other"];
 
@@ -30,7 +31,7 @@ function Card({ n, title, note, children }: { n: number; title: string; note: st
       className="flex flex-col rounded-[24px] border border-white bg-white/95 p-5 shadow-soft"
     >
       <div className="mb-3.5 flex items-center gap-2.5">
-        <span className="grid size-7 place-items-center rounded-[9px] bg-ink text-[12.5px] font-extrabold text-white">{n}</span>
+        <span className="grid size-7 place-items-center rounded-[9px] bg-leaf-500 text-[12.5px] font-extrabold text-white">{n}</span>
         <h3 className="text-[15.5px] font-extrabold">{title}</h3>
         <small className="ml-auto text-[11.5px] font-semibold text-muted">{note}</small>
       </div>
@@ -72,6 +73,7 @@ export function RegisterScreen() {
   const [logoError, setLogoError] = useState<string | null>(null);
   const [showPw, setShowPw] = useState(false);
   const [agree, setAgree] = useState(false);
+  const [legalDoc, setLegalDoc] = useState<"terms" | "privacy" | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slugCheck, setSlugCheck] = useState<SlugCheck>({ state: "idle", message: "" });
@@ -169,7 +171,7 @@ export function RegisterScreen() {
   const addressLine = [f.address, [f.city, f.pinCode].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
   return (
-    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
+    <div style={AUTH_PLUM_THEME} className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
       <SidePanel
         title={
           <>
@@ -223,7 +225,7 @@ export function RegisterScreen() {
                   Printed on bills and the menu.
                 </small>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-ink px-3 text-[11.5px] font-extrabold text-white hover:bg-ink-soft">
+                  <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-[30px] items-center gap-1.5 rounded-full bg-leaf-500 px-3 text-[11.5px] font-extrabold text-white hover:bg-leaf-600">
                     <Upload className="size-[13px]" />
                     {logo ? "Change" : "Upload"}
                   </button>
@@ -401,9 +403,35 @@ export function RegisterScreen() {
               <Lock className="size-[18px] flex-none" />
               This one login opens the Counter and Kitchen screens. Guests never need it — they just scan the table QR.
             </div>
-            <label className="mb-3 mt-3.5 flex cursor-pointer items-center gap-2.5 text-[12px] font-bold">
-              <input type="checkbox" checked={agree} onChange={(e) => setAgree(e.target.checked)} className="size-[18px] accent-leaf-500" />I agree to the terms &amp; privacy policy
-            </label>
+            <div className="mb-3 mt-3.5 flex items-start gap-2.5 text-[12px] font-bold">
+              <input
+                id="reg-agree"
+                type="checkbox"
+                checked={agree}
+                onChange={(e) => setAgree(e.target.checked)}
+                className="mt-0.5 size-[18px] shrink-0 cursor-pointer accent-leaf-500"
+              />
+              <span className="leading-snug text-ink/85">
+                <label htmlFor="reg-agree" className="cursor-pointer">
+                  I have read and agree to the{" "}
+                </label>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc("terms")}
+                  className="font-extrabold text-leaf-600 underline decoration-leaf-500/40 underline-offset-2 hover:text-ink"
+                >
+                  Terms &amp; Conditions
+                </button>{" "}
+                and{" "}
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc("privacy")}
+                  className="font-extrabold text-leaf-600 underline decoration-leaf-500/40 underline-offset-2 hover:text-ink"
+                >
+                  Privacy Policy
+                </button>
+              </span>
+            </div>
             {error && (
               <p role="alert" className="mb-3 animate-[pop-in_.35s_backwards] rounded-[14px] bg-[#fdecea] px-3 py-2.5 text-[12px] font-bold text-nonveg">
                 {error}
@@ -412,23 +440,108 @@ export function RegisterScreen() {
             <button
               type="submit"
               disabled={busy}
-              className="mt-auto flex h-[50px] items-center justify-center gap-2 rounded-full bg-leaf-500 px-4 text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)] hover:bg-leaf-600 disabled:opacity-60"
+              className="mt-auto flex h-[48px] w-full items-center justify-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[13px] font-extrabold whitespace-nowrap text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)] hover:bg-leaf-600 disabled:opacity-60"
             >
               {busy ? (
                 <>
-                  <Loader2 className="size-5 animate-spin" />
+                  <Loader2 className="size-4 shrink-0 animate-spin" />
                   Setting up your restaurant…
                 </>
               ) : (
                 <>
-                  Create my restaurant &amp; start free trial
-                  <ArrowRight className="size-[18px]" />
+                  Create restaurant &amp; start free trial
+                  <ArrowRight className="size-4 shrink-0" />
                 </>
               )}
             </button>
           </Card>
         </div>
       </form>
+
+      {legalDoc && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={legalDoc === "terms" ? "Terms and Conditions" : "Privacy Policy"}
+          className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs"
+          onClick={() => setLegalDoc(null)}
+        >
+          <div
+            className="flex max-h-[85vh] w-full max-w-[640px] flex-col overflow-hidden rounded-[28px] bg-white shadow-lift"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center gap-2 border-b border-line px-6 py-4">
+              <FileText className="size-5 text-leaf-600" />
+              <div className="flex gap-1 rounded-full bg-surface p-1">
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc("terms")}
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-extrabold ${legalDoc === "terms" ? "bg-leaf-500 text-white" : "text-muted hover:text-ink"}`}
+                >
+                  Terms &amp; Conditions
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLegalDoc("privacy")}
+                  className={`rounded-full px-3.5 py-1.5 text-[12px] font-extrabold ${legalDoc === "privacy" ? "bg-leaf-500 text-white" : "text-muted hover:text-ink"}`}
+                >
+                  Privacy Policy
+                </button>
+              </div>
+              <Link
+                href={legalDoc === "terms" ? "/terms" : "/privacy"}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="ml-auto inline-flex items-center gap-1 rounded-full bg-surface px-3 py-1.5 text-[11.5px] font-extrabold text-ink hover:bg-line"
+              >
+                Full page <ExternalLink className="size-3" />
+              </Link>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={() => setLegalDoc(null)}
+                className="grid size-8 place-items-center rounded-full bg-surface hover:bg-line"
+              >
+                <X className="size-4" />
+              </button>
+            </div>
+
+            <div className="flex-1 space-y-5 overflow-y-auto px-6 py-5">
+              <p className="text-[12px] font-semibold text-muted">Last updated {LEGAL_UPDATED}</p>
+              {(legalDoc === "terms" ? TERMS_SECTIONS : PRIVACY_SECTIONS).map((sec) => (
+                <section key={sec.title} className="space-y-1.5">
+                  <h3 className="text-[14.5px] font-extrabold text-ink">{sec.title}</h3>
+                  {sec.body.map((p) => (
+                    <p key={p} className="text-[13px] font-medium leading-relaxed text-ink/80">
+                      {p}
+                    </p>
+                  ))}
+                </section>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 border-t border-line px-6 py-3.5">
+              <button
+                type="button"
+                onClick={() => setLegalDoc(null)}
+                className="h-10 rounded-full bg-surface px-5 text-[13px] font-extrabold hover:bg-line"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setAgree(true);
+                  setLegalDoc(null);
+                }}
+                className="inline-flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-5 text-[13px] font-extrabold text-white hover:bg-leaf-600"
+              >
+                <Check className="size-4" /> I agree
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

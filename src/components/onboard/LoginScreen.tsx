@@ -4,7 +4,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, ChefHat, Eye, EyeOff, Loader2, MonitorSmartphone } from "lucide-react";
-import { daysLeftText, dayText, Field, inputCls, ShopMark, SidePanel, useHost, type TenantView } from "./kit";
+import { AUTH_PLUM_THEME, daysLeftText, dayText, Field, inputCls, ShopMark, SidePanel, useHost, type TenantView } from "./kit";
 
 type View = "counter" | "kitchen";
 
@@ -80,7 +80,7 @@ export function LoginScreen({
   const name = tenant?.name ?? "Sign in to your restaurant";
 
   return (
-    <div className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
+    <div style={AUTH_PLUM_THEME} className="flex min-h-dvh bg-[radial-gradient(1200px_640px_at_55%_45%,#fff_0%,var(--color-backdrop)_72%)] text-ink-text">
       <SidePanel
         title={
           <>
@@ -104,7 +104,7 @@ export function LoginScreen({
           className="w-full max-w-[470px] rounded-[32px] border border-white bg-white/95 p-[34px] shadow-soft"
         >
           <div className="flex flex-col items-center text-center">
-            {tenant ? <ShopMark name={tenant.name} logo={tenant.logo} /> : <ShopMark name="Atriowings" />}
+            {tenant ? <ShopMark name={tenant.name} logo={tenant.logo} /> : <ShopMark name="Atriowings" logo="/software-logo.jpeg" />}
             <h2 className="mt-3.5 text-[24px] font-extrabold tracking-[-0.4px]">{name}</h2>
             {tenant && <p className="mt-0.5 font-mono text-[12.5px] font-semibold text-muted">{host ? `${host}/r/${tenant.slug}` : `/r/${tenant.slug}`}</p>}
             {trial && <span className="mt-2.5 rounded-full bg-[#fcf3dd] px-2.5 py-[3px] text-[11px] font-extrabold text-[#b7791f]">Free trial · {daysLeftText(tenant.trialDaysLeft!)}</span>}
@@ -183,7 +183,7 @@ export function LoginScreen({
                 {error}
               </p>
             )}
-            <button type="submit" disabled={busy} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[14.5px] font-extrabold text-white hover:bg-ink-soft hover:shadow-nav disabled:opacity-60">
+            <button type="submit" disabled={busy} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-leaf-500 text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)] hover:bg-leaf-600 disabled:opacity-60">
               {busy ? <Loader2 className="size-5 animate-spin" /> : <>Sign in <ArrowRight className="size-[18px]" /></>}
             </button>
           </form>
@@ -191,7 +191,7 @@ export function LoginScreen({
 
           <div className="mt-4 text-center text-[12px] font-semibold text-muted">
             Not your restaurant?{" "}
-            <Link href="/register" className="font-extrabold text-ink-text hover:underline">
+            <Link href="/register" className="font-extrabold text-leaf-600 hover:underline">
               Register a new one
             </Link>
           </div>
@@ -270,7 +270,7 @@ function KitchenPinForm({ shopId: start, onSignedIn }: { shopId: string; onSigne
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy || pin.length < 4 || !shopId} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-ink text-[14.5px] font-extrabold text-white hover:bg-ink-soft hover:shadow-nav disabled:opacity-60">
+      <button type="submit" disabled={busy || pin.length < 4 || !shopId} className="flex h-[50px] w-full items-center justify-center gap-2 rounded-full bg-leaf-500 text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_color-mix(in_srgb,var(--color-leaf-500)_35%,transparent)] hover:bg-leaf-600 disabled:opacity-60">
         {busy ? <Loader2 className="size-5 animate-spin" /> : <>Open kitchen <ArrowRight className="size-[18px]" /></>}
       </button>
     </form>

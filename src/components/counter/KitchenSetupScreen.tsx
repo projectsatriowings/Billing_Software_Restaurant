@@ -5,8 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChefHat, Check, Loader2, Plus, Rows3, Trash2 } from "lucide-react";
 import { useLive } from "@/lib/use-live";
 import type { MenuAdminView } from "@/server/menu";
-import { PageSkeleton, useCounterSignOut } from "./CounterShell";
-import { KitchenLoginCard } from "./KitchenLoginCard";
+import { Skeleton, useCounterSignOut } from "./CounterShell";
+import { KitchenLoginCard, useKitchenLogin } from "./KitchenLoginCard";
 
 /**
  * Counter → Kitchen setup. Every shop is different: some cook everything in one kitchen, some have a
@@ -17,6 +17,7 @@ export function KitchenSetupScreen() {
   const onSignedOut = useCounterSignOut();
   const live = useLive<MenuAdminView>("/api/counter/menu", 5000);
   const v = live.data;
+  const kitchenLogin = useKitchenLogin();
   const livePost = live.post;
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -51,7 +52,8 @@ export function KitchenSetupScreen() {
     [livePost],
   );
 
-  if (!v) return <PageSkeleton error={live.error} cards={2} tiles={4} />;
+  // wait for both, so the page (with its Kitchen login card) draws in one go
+  if (!v || !kitchenLogin) return <KitchenSetupSkeleton error={live.error} />;
 
   const one = v.stations.length <= 1;
   const add = async () => {
@@ -72,10 +74,10 @@ export function KitchenSetupScreen() {
         </header>
 
         {/* the kitchen screen's own sign-in (Shop ID + Kitchen PIN) */}
-        <KitchenLoginCard onToast={setToast} />
+        <KitchenLoginCard initial={kitchenLogin} onToast={setToast} />
 
         {/* one kitchen, or separate sections */}
-        <section data-tour="kitchen-mode" style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <section data-tour="kitchen-mode" style={{ "--i": 2 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <ModeCard
             on={one}
             icon={<ChefHat className="size-6" />}
@@ -114,7 +116,7 @@ export function KitchenSetupScreen() {
           />
         </section>
 
-        <section style={{ "--i": 2 } as CSSProperties} className={`rise grid min-h-0 grid-cols-1 gap-4 ${one ? "" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
+        <section style={{ "--i": 3 } as CSSProperties} className={`rise grid min-h-0 grid-cols-1 gap-4 ${one ? "" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
           {/* the sections */}
           <div className="rounded-3xl bg-white p-5 shadow-soft">
             <h2 className="text-[17px] font-extrabold">{one ? "Your kitchen" : `Sections · ${v.stations.length}`}</h2>
@@ -285,5 +287,31 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on:
     >
       <span className={`absolute top-0.5 size-[18px] rounded-full bg-white shadow transition-all ${on ? "left-4" : "left-0.5"}`} />
     </button>
+  );
+}
+
+/**
+ * Loading state in the same shape as the page (header, Kitchen login card, the two mode cards,
+ * the sections), so the real page takes its place without everything jumping around.
+ */
+function KitchenSetupSkeleton({ error }: { error?: string | null }) {
+  return (
+    <main aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto py-6 pr-6 pl-9">
+      <div className="shrink-0 space-y-2.5">
+        <Skeleton className="h-7 w-56 rounded-xl" />
+        <Skeleton className="h-4 w-[26rem] max-w-full rounded-lg" />
+      </div>
+      <Skeleton className="h-[288px] shrink-0" />
+      <div className="grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-[111px]" />
+        <Skeleton className="h-[111px]" />
+      </div>
+      <Skeleton className="min-h-[220px] flex-1" />
+      {error && (
+        <p role="alert" className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-[13.5px] font-bold text-white shadow-nav">
+          {error} — trying again…
+        </p>
+      )}
+    </main>
   );
 }

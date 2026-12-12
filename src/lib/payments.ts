@@ -105,3 +105,39 @@ export function upiLink(p: PaymentSettings, amount: number, note: string) {
 
 /** The label under a payment: "test mode" or "confirmed at the counter". */
 export const payModeLabel = (mode: PayMode | undefined) => (mode === "counter" ? "confirmed at the counter" : "test mode");
+
+/* ------------------------------------------------------------------ */
+/* Smart UPI: open the guest's own UPI app with the bill amount filled  */
+/* ------------------------------------------------------------------ */
+
+export type UpiAppId = "gpay" | "phonepe" | "paytm" | "bhim";
+
+/**
+ * The popular UPI apps. A web page can't see which apps a phone has, so:
+ *  - Android: each button opens that app directly (`intent:` with its package); "Other UPI apps"
+ *    opens the phone's own list of every UPI app it has;
+ *  - iPhone: each button opens that app by its own link (BHIM has none on iPhone, so it's left out there).
+ */
+export const UPI_APPS: { id: UpiAppId; name: string; android: string; ios: string | null; badge: string; color: string }[] = [
+  { id: "gpay", name: "Google Pay", android: "com.google.android.apps.nbu.paisa.user", ios: "gpay://upi/pay", badge: "G", color: "#1a73e8" },
+  { id: "phonepe", name: "PhonePe", android: "com.phonepe.app", ios: "phonepe://pay", badge: "Pe", color: "#5f259f" },
+  { id: "paytm", name: "Paytm", android: "net.one97.paytm", ios: "paytmmp://pay", badge: "P", color: "#00b9f1" },
+  { id: "bhim", name: "BHIM", android: "in.org.npci.upiapp", ios: null, badge: "B", color: "#f47920" },
+];
+
+export type PhoneKind = "android" | "ios" | "other";
+
+/** Android / iPhone / anything else (a laptop: show the QR). */
+export function phoneKind(ua: string): PhoneKind {
+  if (/android/i.test(ua)) return "android";
+  if (/iphone|ipad|ipod/i.test(ua) || (/macintosh/i.test(ua) && /mobile/i.test(ua))) return "ios";
+  return "other";
+}
+
+/** The link that opens one UPI app with the shop, amount and note filled in — or null where that app has no link. */
+export function upiAppLink(app: (typeof UPI_APPS)[number], kind: PhoneKind, p: PaymentSettings, amount: number, note: string): string | null {
+  const query = upiLink(p, amount, note).slice("upi://pay?".length);
+  if (kind === "android") return `intent://pay?${query}#Intent;scheme=upi;package=${app.android};end`;
+  if (kind === "ios" && app.ios) return `${app.ios}?${query}`;
+  return null;
+}

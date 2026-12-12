@@ -10,7 +10,7 @@ import { DEFAULT_POS, POS_CONNECTIONS, POS_PROVIDERS, UPI_ID, posProviderLabel, 
 import { wifiQrPayload } from "@/lib/restaurant";
 import { useLive } from "@/lib/use-live";
 import type { ShopSettingsView, WifiSettings } from "@/server/shop";
-import { PageSkeleton, useCounterSignOut } from "./CounterShell";
+import { PageSkeleton, useCounterSignOut, useUnsavedGuard } from "./CounterShell";
 
 const METHOD_ROWS: { id: PayMethod; label: string; where: string; Icon: typeof Smartphone }[] = [
   { id: "upi", label: "UPI", where: "Straight to the bank account linked to your UPI ID", Icon: Smartphone },
@@ -93,6 +93,7 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(p) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
   const upiOk = UPI_ID.test(p.upiId.trim());
   const upiError = p.upiId.trim() && !upiOk ? "Looks like name@bank — e.g. abcrestaurant@okhdfcbank" : null;
   const needsUpi = p.live && p.methods.upi && !upiOk;
@@ -244,6 +245,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
     pos.terminalId.trim() !== saved.terminalId.trim() ||
     pos.connection !== saved.connection ||
     pos.host.trim() !== saved.host.trim();
+  useUnsavedGuard(dirty);
 
   const connIcon = (c: PosConnection) => {
     if (c === "wifi") return <Wifi className="size-3.5" />;
@@ -443,6 +445,7 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
   const [reveal, setReveal] = useState(false);
   const [qr, setQr] = useState("");
   const dirty = JSON.stringify(w) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
   const shortPass = w.password.length > 0 && w.password.length < 8;
 
   useEffect(() => {

@@ -606,7 +606,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                     void applyLink();
                   }
                 }}
-                placeholder="Paste a picture link (Google Drive, website…)"
+                placeholder="Paste any image link, webpage link, or Google Drive link"
                 aria-label="Picture link"
                 className="h-9 min-w-0 flex-1 rounded-xl bg-white px-3 text-[12.5px] font-semibold outline-none focus:ring-2 focus:ring-leaf-500"
               />
@@ -619,7 +619,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                 Use picture
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-muted">Google Drive: set sharing to “Anyone with the link”, then paste the share link. A copy is saved, so the menu keeps working even if the link changes.</p>
+            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-muted">Paste any public image link, webpage URL, base64 image link, or Google Drive share link. A copy is saved so the menu always keeps working.</p>
           </div>
         )}
 

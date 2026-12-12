@@ -137,6 +137,7 @@ export interface TablesView {
   suggestions: string[];
   wifi: { ssid: string; password: string };
   restaurant: string;
+  logo: string | null;
   tables: {
     table: number;
     seats: number;
@@ -163,6 +164,7 @@ export function viewTables(req: Request, now = Date.now()): TablesView {
     suggestions: lanAddresses(req).filter((s) => s !== url),
     wifi: guestWifi() ?? { ssid: "", password: "" },
     restaurant: shopName(),
+    logo: state().settings.receipt?.logo ?? null,
     tables: tableConfigs().map((c) => ({
       table: c.table,
       seats: c.seats,

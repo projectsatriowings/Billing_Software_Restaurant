@@ -1,11 +1,11 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
 import { ArrowRight, ChefHat, Eye, EyeOff, Loader2, MonitorSmartphone } from "lucide-react";
 import { AUTH_PLUM_THEME, daysLeftText, dayText, Field, inputCls, ShopMark, SidePanel, useHost, type TenantView } from "./kit";
-import { rememberShopMark } from "@/components/ShopLogo";
+import { applyFavicon, rememberShopMark } from "@/components/ShopLogo";
 
 type View = "counter" | "kitchen";
 
@@ -51,6 +51,10 @@ export function LoginScreen({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [forgot, setForgot] = useState(false);
+
+  useEffect(() => {
+    applyFavicon(null);
+  }, []);
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

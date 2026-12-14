@@ -6,6 +6,7 @@ const UNSPLASH_PARAMS = "?w=800&q=80&auto=format&fit=crop";
 
 const nextConfig: NextConfig = {
   /* config options here */
+  output: "standalone",
   cacheComponents: true,
   // the floating "N" dev badge sits on top of the bottom nav; build errors still show an overlay
   devIndicators: false,

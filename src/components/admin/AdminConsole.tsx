@@ -24,6 +24,7 @@ import {
   X,
 } from "lucide-react";
 import type { AdminOverview, AdminUsageView } from "@/lib/admin-types";
+import { applyFavicon } from "@/components/ShopLogo";
 import { PLANS } from "@/lib/plans";
 import { AddClientModal, RecordPaymentModal } from "./Dialogs";
 import { ClientDetailView, ClientsView } from "./ClientsView";
@@ -66,6 +67,10 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
   const [clientId, setClientId] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<string | null | undefined>(undefined);
   const [addOpen, setAddOpen] = useState(false);
+
+  useEffect(() => {
+    applyFavicon(null);
+  }, []);
   const [bellOpen, setBellOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [now, setNow] = useState(overview.now);

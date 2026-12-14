@@ -3,15 +3,19 @@
 import { useEffect } from "react";
 import { usePathname } from "next/navigation";
 import { applyThemeColor } from "@/lib/theme-color";
-import { pageLabelOf } from "./ShopLogo";
+import { applyFavicon, pageLabelOf } from "./ShopLogo";
 
-/** Applies the restaurant's saved theme color and updates the browser tab title while mounted. */
-export function ThemeSync({ color, dark, shopName }: { color?: string | null; dark?: string | null; shopName?: string | null }) {
+/** Applies the restaurant's saved theme color, favicon, and browser tab title while mounted. */
+export function ThemeSync({ color, dark, shopName, logo }: { color?: string | null; dark?: string | null; shopName?: string | null; logo?: string | null }) {
   const pathname = usePathname();
 
   useEffect(() => {
     applyThemeColor(color, dark);
   }, [color, dark]);
+
+  useEffect(() => {
+    applyFavicon(logo);
+  }, [logo]);
 
   useEffect(() => {
     const label = pageLabelOf(pathname);

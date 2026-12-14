@@ -48,7 +48,7 @@ async function TableGate({ params, children }: { params: LayoutProps<"/table/[ta
       <style precedence="default" href={`shop-theme-${themeColor ?? "default"}-${darkColor ?? "default"}`}>
         {themeCss(themeColor, darkColor)}
       </style>
-      <ThemeSync color={themeColor} dark={darkColor} shopName={name} />
+      <ThemeSync color={themeColor} dark={darkColor} shopName={name} logo={logo} />
       <TablePresence table={n} />
       <ShopLogoProvider logo={logo}>{children}</ShopLogoProvider>
     </>

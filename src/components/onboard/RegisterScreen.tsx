@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { ArrowRight, Check, ChevronDown, ExternalLink, Eye, EyeOff, FileText, ImagePlus, Loader2, Lock, Upload, X } from "lucide-react";
+import { applyFavicon } from "@/components/ShopLogo";
 import { LEGAL_UPDATED, PRIVACY_SECTIONS, TERMS_SECTIONS } from "@/lib/legal";
 import { TRIAL_DAYS } from "@/lib/plans";
 import { AUTH_PLUM_THEME, Field, inputCls, passwordScore, resizeLogo, ShopMark, SidePanel, useHost } from "./kit";
@@ -77,6 +78,10 @@ export function RegisterScreen() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [slugCheck, setSlugCheck] = useState<SlugCheck>({ state: "idle", message: "" });
+
+  useEffect(() => {
+    applyFavicon(null);
+  }, []);
 
   const set = (k: keyof typeof f) => (e: { target: { value: string } }) => {
     const v = e.target.value;

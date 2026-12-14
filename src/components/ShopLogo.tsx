@@ -40,6 +40,69 @@ export function pageLabelOf(pathname: string): string {
   return "Atriowings";
 }
 
+function setDocumentFavicon(href: string) {
+  if (typeof document === "undefined") return;
+  let link = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-shop-favicon="1"]');
+  if (!link) {
+    for (const old of document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="shortcut icon"]')) {
+      if (!old.dataset.defaultHref) old.dataset.defaultHref = old.href;
+      old.href = href;
+    }
+    if (!document.querySelector('link[rel="icon"]')) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      link.dataset.shopFavicon = "1";
+      link.href = href;
+      document.head.appendChild(link);
+    }
+    return;
+  }
+  link.href = href;
+}
+
+/**
+ * Sets the browser tab favicon to a rounded-edge version of the active restaurant's uploaded logo,
+ * or restores the default rounded software icon (used on /admin, /login, /register, or when no logo is set).
+ */
+export function applyFavicon(logo?: string | null) {
+  if (typeof document === "undefined") return;
+  if (!logo) {
+    const existing = document.querySelector<HTMLLinkElement>('link[rel="icon"][data-default-href]');
+    const fallback = existing?.dataset.defaultHref || "/icon.png";
+    setDocumentFavicon(fallback);
+    return;
+  }
+  const img = new window.Image();
+  if (!logo.startsWith("data:")) img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const size = 64;
+      const r = 14;
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.beginPath();
+      ctx.roundRect(0, 0, size, size, r);
+      ctx.clip();
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, size, size);
+      const pad = 6;
+      const box = size - pad * 2;
+      const scale = Math.min(box / img.width, box / img.height);
+      const w = img.width * scale;
+      const h = img.height * scale;
+      ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+      setDocumentFavicon(canvas.toDataURL("image/png"));
+    } catch {
+      setDocumentFavicon(logo);
+    }
+  };
+  img.onerror = () => setDocumentFavicon(logo);
+  img.src = logo;
+}
+
 /** The restaurant's address on this page (/r/<slug>/…), if it has one. */
 const pageSlug = () => window.location.pathname.match(/^\/r\/([^/]+)/)?.[1] ?? null;
 

@@ -8,7 +8,7 @@ import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
 import { LoginScreen } from "@/components/onboard/LoginScreen";
 import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
 import { applyThemeColor } from "@/lib/theme-color";
-import { SHOP_UPDATED, ShopLoading, ShopProvider, pageLabelOf, rememberShopMark, type ShopMarkInfo } from "@/components/ShopLogo";
+import { SHOP_UPDATED, ShopLoading, ShopProvider, applyFavicon, pageLabelOf, rememberShopMark, type ShopMarkInfo } from "@/components/ShopLogo";
 
 /**
  * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
@@ -95,10 +95,11 @@ export function StaffGate({
     // so a tab that switches between restaurants never keeps the previous one's colour
     if (!info) return;
     applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
+    applyFavicon(staff ? activeLogo : null);
     if (tenant) {
       rememberShopMark({ slug: tenant.slug, name: activeName || tenant.name, logo: activeLogo });
     }
-  }, [info, tenant, activeName, activeLogo]);
+  }, [info, tenant, activeName, activeLogo, staff]);
 
   useEffect(() => {
     if (!info) return;

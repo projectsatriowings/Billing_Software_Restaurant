@@ -88,7 +88,7 @@ export function applyFavicon(logo?: string | null) {
       ctx.clip();
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, size, size);
-      const pad = 6;
+      const pad = 2;
       const box = size - pad * 2;
       const scale = Math.min(box / img.width, box / img.height);
       const w = img.width * scale;

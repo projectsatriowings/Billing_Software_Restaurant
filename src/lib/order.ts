@@ -102,5 +102,5 @@ export const STAGE_COPY: Record<OrderStage, { pill: string; status: string; eta:
 
 /** Who looks after a table. Staff assignment comes from the admin panel later. */
 export function createOrder(table: number) {
-  return { table, chefName: "Chef Arjun", waiter: { name: "Ravi Kumar", initials: "RK" } as Waiter };
+  return { table, chefName: "Chef", waiter: { name: "Ravi Kumar", initials: "RK" } as Waiter };
 }

@@ -123,6 +123,10 @@ export async function registerRestaurant(input: RegistrationInput): Promise<Tena
         serviceChargePct: shop.serviceChargePct,
         ...(shop.logo ? { logo: shop.logo } : {}),
       };
+      // one kitchen to start: the shop can split it into sections later in Counter → Kitchen setup
+      // (the built-in chaat sections only suit the demo store's menu)
+      s.settings.stations = [{ id: "kitchen", name: "Kitchen", cook: true }];
+      for (const c of s.menu) c.station = "kitchen";
       // no tables yet: the restaurant adds its own in Counter → Tables & QR (the first-time guide shows how)
       if (shop.upiId) {
         try {

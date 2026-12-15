@@ -18,6 +18,7 @@ import { OrderSummary } from "./OrderSummary";
 import type { QuickRequest } from "./QuickRequestSheet";
 import { QuickRequestSheet } from "./QuickRequestSheet";
 import { WaiterCard } from "./WaiterCard";
+import { useTableHref } from "@/components/TableLinks";
 
 type Toast = { id: number; icon: "waiter" | "bill" | "ok"; text: string };
 
@@ -36,6 +37,7 @@ const MASCOT_PILL: Partial<Record<MascotState, string>> = {
 };
 
 export function OrdersScreen({ table, mascotClips }: { table: number; mascotClips: readonly MascotState[] }) {
+  const tableHref = useTableHref();
   const live = useLive<TableView>(`/api/tables/${table}`);
   const now = useServerNow(live.offset);
   const view = live.data;
@@ -45,7 +47,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
   const [toast, setToast] = useState<Toast | null>(null);
   // All items across order rounds. Statuses come from the kitchen (via the server, polled every 2 s);
   // the times are used for the countdown.
-  const items = useMemo(() => (view?.rounds ?? []).flatMap((r) => r.items), [view]);
+  const items = useMemo(() => (view?.rounds ?? []).flatMap((r) => r.items.map((i) => ({ ...i, by: r.by?.trim() || undefined }))), [view]);
   const hasOrder = items.length > 0;
   const stage: OrderStage = hasOrder ? stageOf(items) : "placed";
   const serviceChargePct = view?.shop.serviceChargePct ?? 0;
@@ -160,7 +162,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
               )}
               <ItemCards items={items} now={now} />
               <Link
-                href={`/table/${table}`}
+                href={tableHref(`/table/${table}`)}
                 className="flex h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink-text/15 text-[13.5px] font-semibold text-ink-text/70"
               >
                 <UtensilsCrossed className="size-4" /> Order more — it joins the same bill
@@ -190,6 +192,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
                 total={bill.total}
                 billRequested={Boolean(view.billRequestedAt)}
                 paid={paid}
+                served={stage === "served"}
                 onRequestBill={requestBill}
               />
             </>
@@ -225,12 +228,13 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
 }
 
 function EmptyOrders({ table }: { table: number }) {
+  const tableHref = useTableHref();
   return (
     <section className="rounded-[28px] bg-surface p-6 text-center">
       <p className="text-[18px] font-extrabold">Nothing ordered yet</p>
-      <p className="mt-1 text-[13px] text-muted">Pick something from the menu — Chef Arjun starts cooking the moment you order.</p>
+      <p className="mt-1 text-[13px] text-muted">Pick something from the menu — the chef starts cooking the moment you order.</p>
       <Link
-        href={`/table/${table}`}
+        href={tableHref(`/table/${table}`)}
         className="mx-auto mt-5 flex h-12 w-fit items-center gap-2 rounded-full bg-ink pr-2 pl-5 text-[14px] font-semibold text-white"
       >
         Browse the menu

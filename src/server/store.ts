@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { ItemStatus } from "@/lib/order";
 import type { BillDiscount, CounterOrder, CounterRound, CounterTable, CounterView, FloorStatus, KitchenTicket, KitchenView, LiveRound, PayMethod, ReportsView, TableView, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { DEFAULT_ROOMS, autoPlace, type FloorRoom } from "@/lib/layout";
-import { billOf } from "@/lib/order";
+import { billOf, formatINR } from "@/lib/order";
 import { cleanLogo, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
 import { startOfDay, startOfHour } from "./clock";
 import { newCode, state } from "./db";
@@ -249,6 +249,8 @@ export function addRequest(table: number, kind: string) {
 export function requestBill(table: number) {
   const t = getTable(table);
   if (t.rounds.length === 0) throw new Error("Nothing to bill yet");
+  // the guest asks for the bill after eating: every dish has to have reached the table
+  if (!t.billRequestedAt && t.rounds.some((r) => r.items.some((it) => !it.pickedAt))) throw new Error("You can ask for the bill once your food is served");
   t.billRequestedAt ??= Date.now();
   save();
 }
@@ -754,6 +756,16 @@ export function counterAction(
       if (!t) throw new Error("No open session");
       if (t.paidAt) throw new Error("Table already paid");
       const d = input.discount;
+      if (d && d.value > 0) {
+        const value = Number(d.value);
+        if (!Number.isFinite(value)) throw new Error("Enter the discount as a number");
+        if (d.type === "percent" && value > 100) throw new Error("A discount can't be more than 100%");
+        if (d.type !== "percent") {
+          const shop = resolveReceiptSettings(state().settings.receipt);
+          const full = billOf(t.rounds.flatMap((r) => r.items), shop.serviceChargePct, null, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct }).total;
+          if (value > full) throw new Error(`A discount can't be more than the bill (${formatINR(full)})`);
+        }
+      }
       if (!d || d.value <= 0) t.discount = null;
       else t.discount = { type: d.type === "percent" ? "percent" : "flat", value: Math.max(0, Number(d.value)), reason: d.reason?.trim().slice(0, 60) || undefined };
       break;

@@ -7,6 +7,9 @@ import type { MenuDish } from "@/lib/menu";
 import { GST_RATE, formatINR } from "@/lib/order";
 import type { Lines } from "@/lib/table-store";
 
+/** Per dish: how many this table already ordered (from any phone), and by whom. */
+export type AlreadyOrdered = Record<string, { qty: number; names: string[] }>;
+
 interface Props {
   open: boolean;
   table: number;
@@ -19,10 +22,13 @@ interface Props {
   placing?: boolean;
   note: string;
   onNote: (note: string) => void;
+  name: string;
+  onName: (name: string) => void;
+  ordered: AlreadyOrdered;
   soldOut: Set<string>;
 }
 
-export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove, onPlace, placing, note, onNote, soldOut }: Props) {
+export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove, onPlace, placing, note, onNote, name, onName, ordered, soldOut }: Props) {
   const lines = Object.entries(cart).flatMap(([id, qty]) => {
     const item = lookup.get(id);
     return item ? [{ item, qty }] : [];
@@ -83,6 +89,12 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                       ) : (
                         <span className="text-[12px] font-semibold text-ink-text/60">{formatINR(item.price * qty, { whole: true })}</span>
                       )}
+                      {ordered[item.id] && (
+                        <span className="mt-0.5 block text-[11.5px] leading-snug font-bold text-[#8a6100]">
+                          Already ordered ×{ordered[item.id].qty} at this table
+                          {ordered[item.id].names.length > 0 && ` · by ${ordered[item.id].names.join(", ")}`}
+                        </span>
+                      )}
                     </span>
                     <span className="flex h-9 items-center gap-0.5 rounded-full bg-white p-1 shadow-soft">
                       <button type="button" onClick={() => onRemove(item.id)} aria-label={`Remove one ${item.name}`} className="grid size-7 place-items-center rounded-full active:bg-surface">
@@ -101,6 +113,17 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
 
             {lines.length > 0 && (
               <div className="px-5 pt-4">
+                <label className="mb-3 block">
+                  <span className="mb-1.5 block text-[12px] font-semibold text-ink-text/60">Your name (optional) — friends at the table see who ordered</span>
+                  <input
+                    value={name}
+                    onChange={(e) => onName(e.target.value)}
+                    maxLength={30}
+                    autoComplete="given-name"
+                    placeholder="e.g. Priya"
+                    className="h-11 w-full rounded-2xl bg-surface px-4 text-[13.5px] outline-none placeholder:text-muted"
+                  />
+                </label>
                 <label className="mb-3 block">
                   <span className="mb-1.5 block text-[12px] font-semibold text-ink-text/60">Note for the kitchen (optional)</span>
                   <input

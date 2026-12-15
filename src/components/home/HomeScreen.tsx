@@ -1,21 +1,24 @@
 "use client";
 
 import { GuestShopBadge } from "@/components/ShopLogo";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, BellRing, Search, ShoppingBag, X } from "lucide-react";
 import { BottomNav } from "@/components/BottomNav";
 import { HERO_PATH, VIEW_H, VIEW_W, pctY } from "@/components/orders/geometry";
+import type { TableView } from "@/lib/api-types";
 import { indexMenu, type MenuView } from "@/lib/menu";
 import { GST_RATE, formatINR } from "@/lib/order";
 import { countOf, useTable } from "@/lib/table-store";
 import { useLive } from "@/lib/use-live";
-import { CartSheet } from "./CartSheet";
+import { CartSheet, type AlreadyOrdered } from "./CartSheet";
 import { CategoryArc } from "./CategoryArc";
 import { DishCard } from "./DishCard";
+import { useTableHref } from "@/components/TableLinks";
 
 export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
+  const tableHref = useTableHref();
   const router = useRouter();
   const store = useTable(table);
   const [selected, setSelected] = useState(0);
@@ -39,13 +42,31 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
     }
   };
   const [note, setNote] = useState("");
+  // the guest's name on their orders (same one the Play page keeps), so friends at the table see who ordered what
+  const savedName = useSyncExternalStore(subscribeName, () => localStorage.getItem(NAME_KEY) ?? "", () => "");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = nameDraft ?? savedName;
+  // what this table has already ordered (from every phone), to flag the same dish ordered twice
+  const [ordered, setOrdered] = useState<AlreadyOrdered>({});
+  const refreshOrdered = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/tables/${table}`, { cache: "no-store" });
+      if (res.ok) setOrdered(alreadyOrdered((await res.json()) as TableView));
+    } catch {
+      /* offline for a moment: keep what we had */
+    }
+  }, [table]);
+  const openCart = () => {
+    setCartOpen(true);
+    void refreshOrdered();
+  };
   const searchInput = useRef<HTMLInputElement>(null);
   // the live menu: edits from the counter and dishes the kitchen switched off (checked every 15 s)
   const live = useLive<MenuView>("/api/menu", 15_000);
   // let the counter know a guest is at this table while the menu is open (every 30 s)
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    const ping = () => void fetch(`/api/tables/${table}`, { cache: "no-store" }).catch(() => {});
+    const ping = () => void refreshOrdered();
     const start = () => {
       ping();
       clearInterval(timer);
@@ -58,7 +79,7 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [table]);
+  }, [refreshOrdered]);
   const menu = live.data ?? initialMenu;
   const categories = menu.categories;
   const lookup = useMemo(() => indexMenu(categories), [categories]);
@@ -96,13 +117,17 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
       const res = await fetch(`/api/tables/${table}/orders`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lines: cart, note, by: localStorage.getItem("abc-player-name") ?? undefined }),
+        body: JSON.stringify({ lines: cart, note, by: name.trim() || undefined }),
       });
+      if (name.trim() && name.trim() !== savedName) {
+        localStorage.setItem(NAME_KEY, name.trim());
+        window.dispatchEvent(new Event("abc-player"));
+      }
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't place the order");
       store.clearCart();
       setNote("");
       setCartOpen(false);
-      router.push(`/table/${table}/orders`);
+      router.push(tableHref(`/table/${table}/orders`));
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Couldn't place the order");
     } finally {
@@ -154,7 +179,7 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
               <RoundButton label="Search the menu" onClick={() => setSearchOpen((o) => !o)}>
                 {searchOpen ? <X className="size-[18px]" strokeWidth={2.2} /> : <Search className="size-[18px]" strokeWidth={2.2} />}
               </RoundButton>
-              <RoundButton label={`Cart, ${cartCount} items`} onClick={() => setCartOpen(true)}>
+              <RoundButton label={`Cart, ${cartCount} items`} onClick={openCart}>
                 <ShoppingBag className="size-[18px]" strokeWidth={2.2} />
                 <AnimatePresence>
                   {cartCount > 0 && (
@@ -277,7 +302,7 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
           >
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
+              onClick={openCart}
               className="flex h-14 w-full items-center gap-3 rounded-full bg-leaf-500 pr-2 pl-2 text-white shadow-lift"
             >
               <span className="grid size-10 place-items-center rounded-full bg-white text-[14px] font-extrabold text-leaf-600">{cartCount}</span>
@@ -325,12 +350,40 @@ export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { ta
         onPlace={() => void placeOrder()}
         note={note}
         onNote={setNote}
+        name={name}
+        onName={setNameDraft}
+        ordered={ordered}
         soldOut={soldOut}
         placing={placing}
       />
       <BottomNav table={table} active="home" onCallWaiter={callWaiter} />
     </div>
   );
+}
+
+const NAME_KEY = "abc-player-name";
+
+function subscribeName(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener("abc-player", cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener("abc-player", cb);
+  };
+}
+
+/** Dishes already on this table's open bill: how many, and who ordered them. */
+function alreadyOrdered(view: TableView): AlreadyOrdered {
+  if (view.paidAt) return {};
+  const out: AlreadyOrdered = {};
+  for (const r of view.rounds)
+    for (const it of r.items) {
+      const o = (out[it.menuId] ??= { qty: 0, names: [] });
+      o.qty += it.qty;
+      const who = r.by?.trim();
+      if (who && !o.names.includes(who)) o.names.push(who);
+    }
+  return out;
 }
 
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {

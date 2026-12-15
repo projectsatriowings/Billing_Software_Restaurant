@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { BellRing, Gamepad2, House, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useTableHref } from "@/components/TableLinks";
 
 type Tab = "home" | "orders" | "play" | "waiter";
 
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
 
 /** Floating black capsule with round buttons; the active tab expands into a white pill. */
 export function BottomNav({ table, active, onCallWaiter }: Props) {
+  const tableHref = useTableHref();
   return (
     <nav
       aria-label="Main"
@@ -51,7 +53,7 @@ export function BottomNav({ table, active, onCallWaiter }: Props) {
               </button>
             );
           }
-          const href = id === "orders" ? `/table/${table}/orders` : id === "play" ? `/table/${table}/play` : `/table/${table}`;
+          const href = id === "orders" ? tableHref(`/table/${table}/orders`) : id === "play" ? tableHref(`/table/${table}/play`) : tableHref(`/table/${table}`);
           return (
             // Orders and Play are loaded before the tap, so they open at once (the menu page is kept
             // from the guest's first visit; see staleTimes in next.config)

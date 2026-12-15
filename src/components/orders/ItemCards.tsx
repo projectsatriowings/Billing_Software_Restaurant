@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { AnimatePresence, motion } from "motion/react";
-import { Flame } from "lucide-react";
+import { Flame, UserRound } from "lucide-react";
 import type { ItemStatus, OrderItem } from "@/lib/order";
 import { formatINR } from "@/lib/order";
 import { mmss } from "@/lib/use-live";
@@ -14,7 +14,7 @@ const STATUS: Record<ItemStatus, { label: string; dot: string }> = {
   served: { label: "Served", dot: "bg-ink" },
 };
 
-export function ItemCards({ items, now }: { items: (OrderItem & { readyAt?: number })[]; now?: number }) {
+export function ItemCards({ items, now }: { items: (OrderItem & { readyAt?: number; by?: string })[]; now?: number }) {
   const count = items.reduce((n, i) => n + i.qty, 0);
 
   return (
@@ -63,7 +63,13 @@ export function ItemCards({ items, now }: { items: (OrderItem & { readyAt?: numb
                 <VegMark veg={item.isVeg} />
                 {item.isVeg ? "Veg" : "Non-veg"}
               </p>
-              <p className="mt-1 truncate text-[11px] text-ink-text/60">{item.note}</p>
+              {item.by ? (
+                <p className="mt-1 flex items-center gap-1 truncate text-[11px] font-semibold text-leaf-600">
+                  <UserRound className="size-3 shrink-0" /> <span className="truncate">by {item.by}</span>
+                </p>
+              ) : (
+                <p className="mt-1 truncate text-[11px] text-ink-text/60">{item.note}</p>
+              )}
               <div className="mt-2 flex items-center justify-between">
                 <span className="text-[15px] font-extrabold">{formatINR(item.qty * item.price, { whole: true })}</span>
                 <SpiceLevel level={item.spice} />

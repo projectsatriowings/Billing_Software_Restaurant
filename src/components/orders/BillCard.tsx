@@ -5,6 +5,7 @@ import { motion } from "motion/react";
 import { ArrowRight, BadgeCheck, ReceiptText, Users } from "lucide-react";
 import type { BillDiscount } from "@/lib/api-types";
 import { formatINR } from "@/lib/order";
+import { useTableHref } from "@/components/TableLinks";
 
 interface Props {
   table: number;
@@ -22,6 +23,8 @@ interface Props {
   total: number;
   billRequested: boolean;
   paid: boolean;
+  /** every dish has been served: only then can the guest ask for the bill */
+  served: boolean;
   onRequestBill: () => void;
 }
 
@@ -40,8 +43,10 @@ export function BillCard({
   total,
   billRequested,
   paid,
+  served,
   onRequestBill,
 }: Props) {
+  const tableHref = useTableHref();
   return (
     <section className="rounded-[28px] bg-surface p-4">
       <div className="mb-2 flex items-center justify-between">
@@ -89,7 +94,7 @@ export function BillCard({
 
       {paid ? (
         <Link
-          href={`/table/${table}/bill`}
+          href={tableHref(`/table/${table}/bill`)}
           className="mt-4 flex h-14 w-full items-center justify-between rounded-full bg-leaf-500 pr-2 pl-5 text-[15px] font-semibold text-white"
         >
           <span className="flex items-center gap-2.5"><BadgeCheck className="size-5" /> Paid — thank you!</span>
@@ -97,12 +102,16 @@ export function BillCard({
         </Link>
       ) : billRequested ? (
         <Link
-          href={`/table/${table}/bill`}
+          href={tableHref(`/table/${table}/bill`)}
           className="mt-4 flex h-14 w-full items-center justify-between rounded-full bg-ink pr-2 pl-5 text-[15px] font-semibold text-white"
         >
           <span className="flex items-center gap-2.5"><ReceiptText className="size-5" /> Pay now</span>
           <span className="rounded-full bg-white/15 px-4 py-2.5 text-[14px] font-bold">{formatINR(total, { whole: true })}</span>
         </Link>
+      ) : !served ? (
+        <div className="mt-4 flex h-14 w-full items-center gap-2.5 rounded-full bg-white px-5 text-[13.5px] font-semibold text-muted">
+          <ReceiptText className="size-5 shrink-0" /> Bill opens after your food is served
+        </div>
       ) : (
         <motion.button
           type="button"

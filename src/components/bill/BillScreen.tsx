@@ -16,6 +16,7 @@ import { billOf, formatINR } from "@/lib/order";
 import { canShowUpi, payModeLabel } from "@/lib/payments";
 import { buildThermalBillData, downloadThermalBillPng, type ThermalBillData } from "@/lib/thermal-bill";
 import { useLive } from "@/lib/use-live";
+import { useTableHref } from "@/components/TableLinks";
 
 const METHODS: { id: PayMethod; label: string; hint: string; Icon: typeof Smartphone }[] = [
   { id: "upi", label: "UPI", hint: "GPay, PhonePe, Paytm or any UPI app", Icon: Smartphone },
@@ -24,6 +25,7 @@ const METHODS: { id: PayMethod; label: string; hint: string; Icon: typeof Smartp
 ];
 
 export function BillScreen({ table, mascotClips }: { table: number; mascotClips: readonly MascotState[] }) {
+  const tableHref = useTableHref();
   const live = useLive<TableView>(`/api/tables/${table}`, 4000);
   const view = live.data;
   const [picked, setPicked] = useState<PayMethod>("upi");
@@ -77,7 +79,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
     <div className="min-h-dvh bg-backdrop">
       <main className="relative mx-auto min-h-dvh w-full max-w-[440px] bg-page px-4 pt-4 pb-32 sm:shadow-[0_0_80px_rgba(20,20,20,0.08)]">
         <header className="grid grid-cols-[1fr_auto_1fr] items-center">
-          <Link href={`/table/${table}/orders`} aria-label="Back to your order" className="grid size-11 place-items-center rounded-full bg-surface">
+          <Link href={tableHref(`/table/${table}/orders`)} aria-label="Back to your order" className="grid size-11 place-items-center rounded-full bg-surface">
             <ArrowLeft className="size-5" />
           </Link>
           <div className="text-center">
@@ -114,7 +116,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
           <section className="mt-6 rounded-[28px] bg-surface p-6 text-center">
             <p className="text-[18px] font-extrabold">Nothing to pay yet</p>
             <p className="mt-1 text-[13px] text-muted">Your bill fills up as you order.</p>
-            <Link href={`/table/${table}`} className="mx-auto mt-5 flex h-12 w-fit items-center rounded-full bg-ink px-6 text-[14px] font-semibold text-white">
+            <Link href={tableHref(`/table/${table}`)} className="mx-auto mt-5 flex h-12 w-fit items-center rounded-full bg-ink px-6 text-[14px] font-semibold text-white">
               Browse the menu
             </Link>
           </section>
@@ -239,7 +241,7 @@ export function BillScreen({ table, mascotClips }: { table: number; mascotClips:
               </button>
             )}
             <Link
-              href={`/table/${table}`}
+              href={tableHref(`/table/${table}`)}
               className="mt-4 flex h-11 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink-text/15 text-[13px] font-semibold text-ink-text/70"
             >
               Order more — joins this same bill
@@ -263,6 +265,7 @@ function PaidView({
   mascotClips: readonly MascotState[];
   onRate: (stars: number, comment: string) => Promise<unknown>;
 }) {
+  const tableHref = useTableHref();
   // celebrate once → ask for feedback (loops) → "Vanakkam" once after the rating is sent → calm idle
   const [stars, setStars] = useState(view.rating?.stars ?? 0);
   const [comment, setComment] = useState(view.rating?.comment ?? "");
@@ -346,7 +349,7 @@ function PaidView({
         </AnimatePresence>
       </div>
 
-      <Link href={`/table/${table}/play`} className="mt-4 inline-block text-[13px] font-semibold text-leaf-600">
+      <Link href={tableHref(`/table/${table}/play`)} className="mt-4 inline-block text-[13px] font-semibold text-leaf-600">
         Stay a while — play XO with other tables →
       </Link>
     </section>

@@ -7,7 +7,7 @@
 
 import { randomUUID } from "node:crypto";
 import pg from "pg";
-import { PLAN_LIST, PLANS, TRIAL_DAYS, type BillingCycle, type PlanId, type PlanInfo, type TenantStatus } from "@/lib/plans";
+import { PLAN_LIST, PLANS, TRIAL_DAYS, planLimits, type BillingCycle, type PlanId, type PlanInfo, type PlanLimits, type TenantStatus } from "@/lib/plans";
 import type { AdminTenant } from "@/lib/admin-types";
 import { checkPasswordRules, hashPassword } from "./auth";
 import { decryptSecret, encryptSecret } from "./crypto";
@@ -87,6 +87,7 @@ CREATE TABLE IF NOT EXISTS plans (
 );
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS razorpay_monthly_id text;
 ALTER TABLE plans ADD COLUMN IF NOT EXISTS razorpay_yearly_id text;
+ALTER TABLE plans ADD COLUMN IF NOT EXISTS limits jsonb;
 `;
 
 /** Free trial length for restaurants that sign up themselves. */
@@ -249,7 +250,8 @@ export async function listPlans(): Promise<PlanInfo[]> {
     yearly_price: number;
     summary: string;
     badge_cls: string;
-  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls FROM plans ORDER BY position ASC, created_at ASC`);
+    limits: PlanLimits | null;
+  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls, limits FROM plans ORDER BY position ASC, created_at ASC`);
   return res.rows.map((r) => ({
     id: r.id,
     name: r.name,
@@ -257,6 +259,7 @@ export async function listPlans(): Promise<PlanInfo[]> {
     yearlyPrice: Number(r.yearly_price),
     summary: r.summary,
     badgeCls: r.badge_cls,
+    limits: r.limits ?? planLimits(r.id),
   }));
 }
 
@@ -269,7 +272,8 @@ export async function getPlan(id: string): Promise<PlanInfo | null> {
     yearly_price: number;
     summary: string;
     badge_cls: string;
-  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls FROM plans WHERE id = $1`, [id]);
+    limits: PlanLimits | null;
+  }>(`SELECT id, name, monthly_price, yearly_price, summary, badge_cls, limits FROM plans WHERE id = $1`, [id]);
   if (!res.rowCount) return null;
   const r = res.rows[0];
   return {
@@ -279,6 +283,7 @@ export async function getPlan(id: string): Promise<PlanInfo | null> {
     yearlyPrice: Number(r.yearly_price),
     summary: r.summary,
     badgeCls: r.badge_cls,
+    limits: r.limits ?? planLimits(r.id),
   };
 }
 
@@ -288,6 +293,7 @@ export async function savePlan(input: {
   monthlyPrice: number;
   yearlyPrice: number;
   summary?: string;
+  limits?: PlanLimits;
   create?: boolean;
 }) {
   await ensureMasterReady();
@@ -320,18 +326,19 @@ export async function savePlan(input: {
            yearly_price = $4,
            summary = $5,
            razorpay_monthly_id = CASE WHEN $6 THEN NULL ELSE razorpay_monthly_id END,
-           razorpay_yearly_id  = CASE WHEN $7 THEN NULL ELSE razorpay_yearly_id END
+           razorpay_yearly_id  = CASE WHEN $7 THEN NULL ELSE razorpay_yearly_id END,
+           limits = COALESCE($8::jsonb, limits)
        WHERE id = $1`,
-      [id, name, monthlyPrice, yearlyPrice, summary, resetMonthly, resetYearly],
+      [id, name, monthlyPrice, yearlyPrice, summary, resetMonthly, resetYearly, input.limits ? JSON.stringify(input.limits) : null],
     );
     await logEvent("plan", `updated plan ${name} (₹${monthlyPrice}/mo, ₹${yearlyPrice}/yr)`, null);
   } else {
     const posRes = await masterQuery<{ m: number | null }>(`SELECT max(position) AS m FROM plans`);
     const pos = Number(posRes.rows[0]?.m ?? -1) + 1;
     await masterQuery(
-      `INSERT INTO plans (id, name, monthly_price, yearly_price, summary, badge_cls, position)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [id, name, monthlyPrice, yearlyPrice, summary, "bg-leaf-100 text-leaf-600", pos],
+      `INSERT INTO plans (id, name, monthly_price, yearly_price, summary, badge_cls, position, limits)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb)`,
+      [id, name, monthlyPrice, yearlyPrice, summary, "bg-leaf-100 text-leaf-600", pos, JSON.stringify(input.limits ?? planLimits(id))],
     );
     await logEvent("plan", `created new plan ${name} (₹${monthlyPrice}/mo, ₹${yearlyPrice}/yr)`, null);
   }
@@ -563,8 +570,8 @@ export async function registerTenant(
   await logEvent(
     source,
     source === "signup"
-      ? `signed up · ${PLANS[plan].name} ${status === "trial" ? `trial (${TRIAL_DAYS} days)` : status}`
-      : `added by admin · ${PLANS[plan].name} · ${status}`,
+      ? `signed up · ${PLANS[plan]?.name ?? plan} ${status === "trial" ? `trial (${TRIAL_DAYS} days)` : status}`
+      : `added by admin · ${PLANS[plan]?.name ?? plan} · ${status}`,
     { id, name },
   );
 

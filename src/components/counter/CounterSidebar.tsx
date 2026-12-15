@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { motion } from "motion/react";
-import { BarChart3, ChefHat, LayoutDashboard, LogOut, Maximize, Minimize, QrCode, ShoppingBag, Store, UtensilsCrossed, Wallet } from "lucide-react";
+import { BarChart3, ChefHat, Crown, LayoutDashboard, Lock, LogOut, Maximize, Minimize, QrCode, ShoppingBag, Store, UtensilsCrossed, Wallet } from "lucide-react";
 import { RESTAURANT } from "@/lib/restaurant";
 import { LogoImage, useShop } from "@/components/ShopLogo";
 
@@ -16,6 +16,7 @@ const NAV: { href: string; label: string; icon: typeof LayoutDashboard }[] = [
   { href: "/counter/kitchen", label: "Kitchen setup", icon: ChefHat },
   { href: "/counter/reports", label: "Reports", icon: BarChart3 },
   { href: "/counter/settings", label: "Payments & Wi-Fi", icon: Wallet },
+  { href: "/counter/subscription", label: "Subscription", icon: Crown },
   { href: "/counter/shop", label: "Shop settings", icon: Store },
 ];
 
@@ -27,8 +28,35 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
   const path = usePathname();
   const [full, setFull] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  const [lockedHrefs, setLockedHrefs] = useState<Record<string, boolean>>({});
   const { name, logo, loaded } = useShop();
   const shopName = name || (loaded ? RESTAURANT.name : "Loading…");
+
+  useEffect(() => {
+    fetch("/api/counter/subscription")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (!d?.limits?.features) return;
+        if (d.expired) {
+          setLockedHrefs({
+            "/counter": true,
+            "/counter/takeaway": true,
+            "/counter/tables": true,
+            "/counter/menu": true,
+            "/counter/kitchen": true,
+            "/counter/reports": true,
+            "/counter/settings": true,
+            "/counter/shop": true,
+          });
+          return;
+        }
+        setLockedHrefs({
+          "/counter/takeaway": !d.limits.features.takeaway,
+          "/counter/reports": !d.limits.features.reports,
+        });
+      })
+      .catch(() => {});
+  }, [path]);
 
   useEffect(() => {
     const onFs = () => setFull(Boolean(document.fullscreenElement));
@@ -76,7 +104,8 @@ export function CounterSidebar({ onSignedOut }: { onSignedOut: () => void }) {
                   />
                 )}
                 <Icon className={`relative size-5 transition-transform duration-300 ${active ? "" : "group-hover:scale-110"}`} />
-                <span className="relative">{label}</span>
+                <span className="relative flex-1">{label}</span>
+                {lockedHrefs[href] && <Lock className="relative size-3.5 text-amber-300/80" />}
               </Link>
             </motion.div>
           );

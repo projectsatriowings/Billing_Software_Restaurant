@@ -76,6 +76,7 @@ export function RegisterScreen() {
   const [agree, setAgree] = useState(false);
   const [legalDoc, setLegalDoc] = useState<"terms" | "privacy" | null>(null);
   const [busy, setBusy] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<"trial" | "standard" | "premium">("trial");
   const [error, setError] = useState<string | null>(null);
   const [slugCheck, setSlugCheck] = useState<SlugCheck>({ state: "idle", message: "" });
 
@@ -166,7 +167,61 @@ export function RegisterScreen() {
       } catch {
         /* private mode: they type the email again */
       }
-      router.replace(json?.next ?? "/login");
+      if (selectedPlan === "trial") {
+        router.replace(json?.next ?? "/login");
+        return;
+      }
+
+      // Paid plan selected: load Razorpay Checkout right here
+      const sdkOk = await new Promise<boolean>((resolve) => {
+        if ((window as unknown as { Razorpay?: unknown }).Razorpay) return resolve(true);
+        const s = document.createElement("script");
+        s.src = "https://checkout.razorpay.com/v1/checkout.js";
+        s.async = true;
+        s.onload = () => resolve(true);
+        s.onerror = () => resolve(false);
+        document.body.appendChild(s);
+      });
+      if (!sdkOk) throw new Error("Could not load Razorpay Checkout");
+
+      const orderRes = await fetch("/api/counter/subscription/create-order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug: f.slug, planId: selectedPlan, billingCycle: "monthly" }),
+      });
+      const orderJson = await orderRes.json().catch(() => null);
+      if (!orderRes.ok) throw new Error(orderJson?.error ?? "Could not start Razorpay payment");
+
+      const RazorpayCtor = (window as unknown as { Razorpay: new (opts: Record<string, unknown>) => { open: () => void } }).Razorpay;
+      const rzp = new RazorpayCtor({
+        key: orderJson.keyId,
+        amount: orderJson.amountMinor,
+        currency: orderJson.currency,
+        name: f.name || "Atriowings",
+        description: `${orderJson.planName} (Monthly)`,
+        order_id: orderJson.gatewayOrderId,
+        handler: async (response: { razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) => {
+          const verifyRes = await fetch("/api/counter/subscription/verify-payment", {
+            method: "POST",
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ slug: f.slug, planId: selectedPlan, billingCycle: "monthly", ...response }),
+          });
+          if (!verifyRes.ok) {
+            const vj = await verifyRes.json().catch(() => null);
+            setError(vj?.error ?? "Payment verification failed");
+            setBusy(false);
+            return;
+          }
+          router.replace(`/r/${f.slug}/login`);
+        },
+        modal: {
+          ondismiss: () => {
+            setBusy(false);
+            router.replace(`/r/${f.slug}/login?next=${encodeURIComponent(`/r/${f.slug}/counter/subscription`)}`);
+          },
+        },
+      });
+      rzp.open();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not register");
       setBusy(false);
@@ -408,6 +463,35 @@ export function RegisterScreen() {
               <Lock className="size-[18px] flex-none" />
               This one login opens the Counter and Kitchen screens. Guests never need it — they just scan the table QR.
             </div>
+            <div className="mt-3.5 space-y-1.5">
+              <span className="block text-[12px] font-bold text-ink">Choose how to start</span>
+              <div className="grid grid-cols-3 gap-2 text-[11.5px]">
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan("trial")}
+                  className={`rounded-xl border p-2 text-left transition ${selectedPlan === "trial" ? "border-leaf-500 bg-leaf-50 font-bold text-leaf-700" : "border-black/10 bg-surface text-ink/75"}`}
+                >
+                  <span className="block font-extrabold">Free Trial</span>
+                  <span className="text-[10.5px] opacity-80">{TRIAL_DAYS}d · Standard</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan("standard")}
+                  className={`rounded-xl border p-2 text-left transition ${selectedPlan === "standard" ? "border-leaf-500 bg-leaf-50 font-bold text-leaf-700" : "border-black/10 bg-surface text-ink/75"}`}
+                >
+                  <span className="block font-extrabold">Standard</span>
+                  <span className="text-[10.5px] opacity-80">₹999/mo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedPlan("premium")}
+                  className={`rounded-xl border p-2 text-left transition ${selectedPlan === "premium" ? "border-leaf-500 bg-leaf-50 font-bold text-leaf-700" : "border-black/10 bg-surface text-ink/75"}`}
+                >
+                  <span className="block font-extrabold">Premium</span>
+                  <span className="text-[10.5px] opacity-80">₹2,499/mo</span>
+                </button>
+              </div>
+            </div>
             <div className="mb-3 mt-3.5 flex items-start gap-2.5 text-[12px] font-bold">
               <input
                 id="reg-agree"
@@ -454,7 +538,7 @@ export function RegisterScreen() {
                 </>
               ) : (
                 <>
-                  Create restaurant &amp; start free trial
+                  {selectedPlan === "trial" ? "Create restaurant & start free trial" : `Create restaurant & pay (${selectedPlan})`}
                   <ArrowRight className="size-4 shrink-0" />
                 </>
               )}

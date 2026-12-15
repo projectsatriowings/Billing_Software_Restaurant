@@ -112,7 +112,6 @@ export function LoginScreen({
           <div className="flex flex-col items-center text-center">
             {tenant ? <ShopMark name={tenant.name} logo={tenant.logo} /> : <ShopMark name="Atriowings" logo="/software-logo.jpeg" />}
             <h2 className="mt-3.5 text-[24px] font-extrabold tracking-[-0.4px]">{name}</h2>
-            {tenant && <p className="mt-0.5 font-mono text-[12.5px] font-semibold text-muted">{host ? `${host}/r/${tenant.slug}` : `/r/${tenant.slug}`}</p>}
             {trial && <span className="mt-2.5 rounded-full bg-[#fcf3dd] px-2.5 py-[3px] text-[11px] font-extrabold text-[#b7791f]">Free trial · {daysLeftText(tenant.trialDaysLeft!)}</span>}
             {tenant?.locked && <span className="mt-2.5 rounded-full bg-[#fdecea] px-2.5 py-[3px] text-[11px] font-extrabold text-nonveg">Free trial ended — sign in to choose a plan</span>}
           </div>

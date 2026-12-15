@@ -111,7 +111,12 @@ export function GuideTour() {
       .then((d) => {
         if (!alive || d.mode !== "password" || !d.tenant) return;
         keyRef.current = `atriowings:tour-done:${d.tenant.slug}`;
-        if (!localStorage.getItem(keyRef.current)) setTimeout(() => alive && setStep((s) => s ?? 0), 900);
+        if (d.tenant.tourSeen || localStorage.getItem(keyRef.current)) return;
+        // only a brand-new shop's first sign-in: remember it on the server straight away, so signing in
+        // again (or on another device, or leaving mid-tour) never starts it by itself a second time
+        localStorage.setItem(keyRef.current, String(Date.now()));
+        void fetch("/api/counter", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "tour-seen" }) }).catch(() => {});
+        setTimeout(() => alive && setStep((s) => s ?? 0), 900);
       })
       .catch(() => {});
     const again = () => setStep(0);

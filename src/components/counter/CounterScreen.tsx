@@ -14,7 +14,7 @@ import { PageSkeleton, useCounterSignOut } from "./CounterShell";
 import { FloorScene, type SceneTable } from "./FloorScene";
 import { FocusPanel } from "./FocusPanel";
 import { AddBar, EditActions, EditHints, EditLabel, RoomTabs, TableSettings, addTable, busyTable, draftFrom, layoutPayload, roomId, settle, type Draft, type DraftTable } from "./LayoutEditor";
-import { STATUS, ago, attentionOf, rupees, type Attention } from "./status";
+import { PAY_CLAIM, STATUS, ago, attentionOf, rupees, type Attention } from "./status";
 
 const timeFmt = new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 const greeting = (d: Date) => (d.getHours() < 12 ? "Good morning" : d.getHours() < 17 ? "Good afternoon" : "Good evening");
@@ -535,7 +535,7 @@ function NeedsStrip({ items, byNo, onHandle }: { items: Attention[]; byNo: Map<n
     cleaning: { bg: "#7c5ce0", go: "Open" },
   };
   const text = (a: Attention) => {
-    if (a.kind === "bill") return `Wants the bill · ${rupees(byNo.get(a.table)?.total ?? 0)}`;
+    if (a.kind === "bill") return `${a.pay ? (PAY_CLAIM[a.pay] ?? `Paying by ${a.pay}`) : "Wants the bill"} · ${rupees(byNo.get(a.table)?.total ?? 0)}`;
     if (a.kind === "ready") return a.token ? "Takeaway ready" : "Food ready";
     if (a.kind === "cleaning") return "Wipe the table";
     const what = a.title.split(": ")[1] ?? "Needs a waiter";

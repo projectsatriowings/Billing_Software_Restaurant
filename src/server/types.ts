@@ -146,6 +146,8 @@ export interface State {
     payments: PaymentSettings | null;
     /** the kitchen screen's own sign-in (Shop ID + Kitchen PIN). Server-only: never sent to a browser. */
     kitchenLogin: KitchenLogin | null;
+    /** when the counter's guide tour first opened for this shop (it starts by itself only once) */
+    tourSeenAt?: number | null;
   };
   /** the live menu (edited on the counter's Menu page) */
   menu: StoredCategory[];

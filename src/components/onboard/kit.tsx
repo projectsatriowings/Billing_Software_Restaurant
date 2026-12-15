@@ -152,6 +152,8 @@ export interface TenantView {
   locked: boolean;
   /** has the counter made a Kitchen PIN yet? */
   kitchenPinSet?: boolean;
+  /** the counter's guide tour already opened once for this shop (on any device) */
+  tourSeen?: boolean;
 }
 
 export interface StaffInfo {

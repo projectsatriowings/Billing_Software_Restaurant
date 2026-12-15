@@ -22,6 +22,16 @@ export function KitchenSetupScreen() {
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOne, setConfirmOne] = useState(false);
+  const [canSeparate, setCanSeparate] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/counter/subscription")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.limits?.features) setCanSeparate(Boolean(d.limits.features.separateKitchen));
+      })
+      .catch(() => {});
+  }, []);
   const [name, setName] = useState("");
   const [cook, setCook] = useState(true);
 
@@ -107,9 +117,17 @@ export function KitchenSetupScreen() {
           <ModeCard
             on={!one}
             icon={<Rows3 className="size-6" />}
-            title="Separate sections"
-            text="A chaat counter, a dessert counter, a juice bar … each with its own name, tab and tickets. Each marks ready only its own dishes."
+            title={canSeparate ? "Separate sections" : "Separate sections (Premium)"}
+            text={
+              canSeparate
+                ? "A chaat counter, a dessert counter, a juice bar … each with its own name, tab and tickets. Each marks ready only its own dishes."
+                : "Upgrade to Premium to split your kitchen into separate sections (chaat, dessert, juice bar, etc.)."
+            }
             onPick={() => {
+              if (!canSeparate) {
+                window.location.href = "/counter/subscription";
+                return;
+              }
               setConfirmOne(false);
               if (one) document.getElementById("new-section")?.focus();
             }}

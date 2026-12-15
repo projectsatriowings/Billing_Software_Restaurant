@@ -206,6 +206,16 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
   const payments = api.data.payments.filter((p) => p.tenantId === t.id);
   const events = api.data.events.filter((e) => e.tenantId === t.id).slice(0, 12);
   const [busy, setBusy] = useState<string | null>(null);
+  const [draftPlan, setDraftPlan] = useState(t.plan);
+  const [draftCycle, setDraftCycle] = useState<BillingCycle>(t.billingCycle);
+  const [openMenu, setOpenMenu] = useState<"plan" | "cycle" | null>(null);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [historyPage, setHistoryPage] = useState(1);
+  const [invoicePage, setInvoicePage] = useState(1);
+  const [startDate, setStartDate] = useState(localDay(Date.now()));
+  const [endDate, setEndDate] = useState(localDay(t.planExpiresAt));
+  const [schedPlan, setSchedPlan] = useState("");
+  const [schedDate, setSchedDate] = useState(localDay(t.planExpiresAt));
   const [deleting, setDeleting] = useState(false);
   const [name, setName] = useState(t.name);
   const [ownerName, setOwnerName] = useState(t.ownerName);
@@ -329,49 +339,103 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
 
         <Card className="p-5">
           <CardTitle title="Subscription & billing" sub={`${inr(t.billingCycle === "yearly" ? activePlan.yearlyPrice : activePlan.monthlyPrice)} / ${t.billingCycle === "yearly" ? "year" : "month"}`} />
-          <div className="mt-3 grid grid-cols-2 gap-2.5">
+          <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             <Field label="Plan">
-              <select
-                disabled={busy !== null}
-                value={t.plan}
-                onChange={(e) => void run("plan", { plan: e.target.value }, `${t.name} moved to ${planById(e.target.value, plans).name}`)}
-                className={field}
-              >
-                {plans.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} · {inr(p.monthlyPrice)}/mo
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="Billing cycle">
-              <select
-                disabled={busy !== null}
-                value={t.billingCycle}
-                onChange={(e) => void run("cycle", { billingCycle: e.target.value as BillingCycle }, `${t.name} now billed ${e.target.value}`)}
-                className={field}
-              >
-                <option value="monthly">Monthly · {inr(activePlan.monthlyPrice)}</option>
-                <option value="yearly">Yearly · {inr(activePlan.yearlyPrice)}</option>
-              </select>
-            </Field>
-            <Field label={t.status === "trial" ? "Trial ends on" : "Paid till"}>
-              <div className="flex gap-1.5">
-                <input type="date" value={paidTill} onChange={(e) => setPaidTill(e.target.value)} className={field} />
-                {paidTill !== localDay(t.planExpiresAt) && (
-                  <button
-                    type="button"
-                    disabled={busy !== null}
-                    onClick={() => void run("date", { planExpiresAt: paidTill ? new Date(`${paidTill}T23:59:00`).toISOString() : null }, "Date updated")}
-                    className="mt-1 grid size-11 shrink-0 place-items-center rounded-2xl bg-ink text-white"
-                    aria-label="Save date"
-                  >
-                    <Save className="size-4" />
-                  </button>
+              <div className="relative mt-1">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setOpenMenu((m) => (m === "plan" ? null : "plan"))}
+                  className="flex h-11 w-full items-center justify-between rounded-2xl border border-black/10 bg-surface px-3.5 text-[13.5px] font-extrabold text-ink transition hover:bg-white focus:border-leaf-500"
+                >
+                  <span>
+                    {planById(draftPlan, plans).name} · {inr(planById(draftPlan, plans).monthlyPrice)}/mo
+                  </span>
+                  <span className="text-muted">▾</span>
+                </button>
+                {openMenu === "plan" && (
+                  <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-black/10 bg-white p-1.5 shadow-lift">
+                    {plans.map((p) => {
+                      const selected = draftPlan === p.id;
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => {
+                            setDraftPlan(p.id);
+                            setOpenMenu(null);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-bold transition ${
+                            selected ? "bg-leaf-500 text-white" : "text-ink hover:bg-surface"
+                          }`}
+                        >
+                          <span>{p.name}</span>
+                          <span className={selected ? "text-white/85" : "text-muted"}>{inr(p.monthlyPrice)}/mo</span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             </Field>
-            <div className="rounded-2xl bg-surface px-3.5 py-2.5">
+            <Field label="Billing cycle">
+              <div className="relative mt-1">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() => setOpenMenu((m) => (m === "cycle" ? null : "cycle"))}
+                  className="flex h-11 w-full items-center justify-between rounded-2xl border border-black/10 bg-surface px-3.5 text-[13.5px] font-extrabold text-ink transition hover:bg-white focus:border-leaf-500"
+                >
+                  <span>
+                    {draftCycle === "yearly" ? `Yearly · ${inr(activePlan.yearlyPrice)}` : `Monthly · ${inr(activePlan.monthlyPrice)}`}
+                  </span>
+                  <span className="text-muted">▾</span>
+                </button>
+                {openMenu === "cycle" && (
+                  <div className="absolute z-30 mt-1.5 w-full overflow-hidden rounded-2xl border border-black/10 bg-white p-1.5 shadow-lift">
+                    {(["monthly", "yearly"] as const).map((c) => {
+                      const selected = draftCycle === c;
+                      const price = c === "yearly" ? activePlan.yearlyPrice : activePlan.monthlyPrice;
+                      return (
+                        <button
+                          key={c}
+                          type="button"
+                          onClick={() => {
+                            setDraftCycle(c);
+                            setOpenMenu(null);
+                          }}
+                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-[13px] font-bold capitalize transition ${
+                            selected ? "bg-leaf-500 text-white" : "text-ink hover:bg-surface"
+                          }`}
+                        >
+                          <span>{c}</span>
+                          <span className={selected ? "text-white/85" : "text-muted"}>{inr(price)}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </Field>
+            {(draftPlan !== t.plan || draftCycle !== t.billingCycle) && (
+              <div className="sm:col-span-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={() =>
+                    void run(
+                      "plan",
+                      { plan: draftPlan, billingCycle: draftCycle },
+                      `${t.name} updated to ${planById(draftPlan, plans).name} (${draftCycle})`,
+                    )
+                  }
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-5 text-[12.5px] font-extrabold text-white hover:bg-leaf-600"
+                >
+                  <Save className="size-4" /> Save changes
+                </button>
+              </div>
+            )}
+            <div className="rounded-2xl bg-surface px-3.5 py-2.5 sm:col-span-2">
               <p className="text-[11.5px] font-bold text-muted">Paid so far</p>
               <b className="text-[17px] font-extrabold">{inr(t.totalPaid)}</b>
               <p className="text-[11px] font-semibold text-muted">
@@ -383,6 +447,13 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
           <div className="mt-4 flex flex-wrap gap-2">
             <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[12.5px] font-extrabold text-white hover:bg-leaf-600">
               <Receipt className="size-4" /> Record payment
+            </button>
+            <button
+              type="button"
+              onClick={() => setManageOpen((v) => !v)}
+              className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[12.5px] font-extrabold text-white hover:bg-ink-soft"
+            >
+              <Save className="size-4" /> Manage
             </button>
             {t.status === "trial" && (
               <button type="button" disabled={busy !== null} onClick={() => void run("t7", { extendTrialDays: 7 }, "Trial extended by 7 days")} className="flex h-10 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[12.5px] font-extrabold hover:bg-line">
@@ -409,6 +480,58 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
               </a>
             )}
           </div>
+          {manageOpen && (
+            <div className="mt-4 rounded-2xl border border-black/10 bg-surface p-4">
+              <p className="text-[12px] font-extrabold text-ink">Adjust Start &amp; End Date</p>
+              <div className="mt-2.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Start date">
+                  <input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} className={field} />
+                </Field>
+                <Field label="End date">
+                  <input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} className={field} />
+                </Field>
+                <Field label="Scheduled next plan">
+                  <select value={schedPlan} onChange={(e) => setSchedPlan(e.target.value)} className={field}>
+                    <option value="">None</option>
+                    <option value="standard">Standard</option>
+                    <option value="premium">Premium</option>
+                  </select>
+                </Field>
+                <Field label="Scheduled start date">
+                  <input type="date" value={schedDate} onChange={(e) => setSchedDate(e.target.value)} className={field} />
+                </Field>
+              </div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  disabled={busy !== null}
+                  onClick={async () => {
+                    await run(
+                      "manage",
+                      {
+                        status: "active",
+                        planExpiresAt: endDate ? new Date(`${endDate}T23:59:00`).toISOString() : null,
+                        scheduledPlan: schedPlan || null,
+                        scheduledStartsAt: schedPlan && schedDate ? new Date(`${schedDate}T00:00:00`).toISOString() : null,
+                      },
+                      `Schedule updated (${startDate} → ${endDate})`,
+                    );
+                    setManageOpen(false);
+                  }}
+                  className="flex h-9 items-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[12px] font-extrabold text-white hover:bg-leaf-600"
+                >
+                  <Save className="size-3.5" /> Save dates
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setManageOpen(false)}
+                  className="h-9 rounded-full bg-white px-4 text-[12px] font-bold text-muted hover:bg-line"
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
         </Card>
       </div>
 
@@ -481,31 +604,95 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
             <CardTitle title="Invoices" sub={`${payments.length}`} />
             {payments.length === 0 ? (
               <p className="mt-2 text-[12.5px] font-semibold text-muted">No payments recorded yet.</p>
-            ) : (
-              <div className="mt-2">
-                {payments.slice(0, 8).map((p) => (
-                  <div key={p.id} className="flex items-center gap-2.5 border-b border-dashed border-line py-2 text-[12.5px] font-semibold last:border-0">
-                    <span className="font-mono text-[11.5px] font-bold">{p.invoiceNo}</span>
-                    <span className="text-muted">
-                      {fmtDate(p.paidAt)} · {METHOD_LABEL[p.method]}
-                    </span>
-                    <b className="ml-auto font-extrabold">{inr(p.amount)}</b>
+            ) : (() => {
+              const perPage = 5;
+              const totalPages = Math.max(1, Math.ceil(payments.length / perPage));
+              const page = Math.min(invoicePage, totalPages);
+              const slice = payments.slice((page - 1) * perPage, page * perPage);
+              return (
+                <>
+                  <div className="mt-2">
+                    {slice.map((p) => (
+                      <div key={p.id} className="flex items-center gap-2.5 border-b border-dashed border-line py-2 text-[12.5px] font-semibold last:border-0">
+                        <span className="font-mono text-[11.5px] font-bold">{p.invoiceNo}</span>
+                        <span className="text-muted">
+                          {fmtDate(p.paidAt)} · {METHOD_LABEL[p.method]}
+                        </span>
+                        <b className="ml-auto font-extrabold">{inr(p.amount)}</b>
+                      </div>
+                    ))}
                   </div>
-                ))}
-              </div>
-            )}
+                  {totalPages > 1 && (
+                    <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-3 text-[12px] font-bold">
+                      <span className="text-muted">
+                        Page {page} of {totalPages}
+                      </span>
+                      <div className="flex gap-1.5">
+                        <button
+                          type="button"
+                          disabled={page <= 1}
+                          onClick={() => setInvoicePage((p) => Math.max(1, p - 1))}
+                          className="h-8 rounded-full bg-surface px-3 text-ink hover:bg-line disabled:opacity-40"
+                        >
+                          Prev
+                        </button>
+                        <button
+                          type="button"
+                          disabled={page >= totalPages}
+                          onClick={() => setInvoicePage((p) => Math.min(totalPages, p + 1))}
+                          className="h-8 rounded-full bg-surface px-3 text-ink hover:bg-line disabled:opacity-40"
+                        >
+                          Next
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </Card>
 
-          {events.length > 0 && (
-            <Card className="p-5">
-              <CardTitle title="History" />
-              <div className="mt-1">
-                {events.map((e) => (
-                  <EventRow key={e.id} api={api} e={e} />
-                ))}
-              </div>
-            </Card>
-          )}
+          {events.length > 0 && (() => {
+            const perPage = 5;
+            const totalPages = Math.max(1, Math.ceil(events.length / perPage));
+            const page = Math.min(historyPage, totalPages);
+            const slice = events.slice((page - 1) * perPage, page * perPage);
+            return (
+              <Card className="p-5">
+                <CardTitle title="History" sub={`${events.length} events`} />
+                <div className="mt-1">
+                  {slice.map((e) => (
+                    <EventRow key={e.id} api={api} e={e} />
+                  ))}
+                </div>
+                {totalPages > 1 && (
+                  <div className="mt-3 flex items-center justify-between border-t border-black/5 pt-3 text-[12px] font-bold">
+                    <span className="text-muted">
+                      Page {page} of {totalPages}
+                    </span>
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setHistoryPage((p) => Math.max(1, p - 1))}
+                        className="h-8 rounded-full bg-surface px-3 text-ink hover:bg-line disabled:opacity-40"
+                      >
+                        Prev
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages}
+                        onClick={() => setHistoryPage((p) => Math.min(totalPages, p + 1))}
+                        className="h-8 rounded-full bg-surface px-3 text-ink hover:bg-line disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </Card>
+            );
+          })()}
 
           <div className="rounded-3xl border border-[#f6cfc9] bg-white p-5">
             <b className="text-[14px] font-extrabold text-nonveg">Remove client</b>

@@ -1,4 +1,5 @@
 import { bad, body } from "@/server/http";
+import type { PlanLimits } from "@/lib/plans";
 import { deletePlan, friendlyDbError, listPlans, savePlan } from "@/server/master";
 import { isSuperAdmin } from "@/server/superadmin";
 
@@ -15,7 +16,7 @@ export async function GET(req: Request) {
 /** Create a new SaaS plan (Super Admin only). */
 export async function POST(req: Request) {
   if (!isSuperAdmin(req)) return bad("Unauthorized", 401);
-  const b = await body<{ id?: string; name?: string; monthlyPrice?: number; yearlyPrice?: number; summary?: string }>(req);
+  const b = await body<{ id?: string; name?: string; monthlyPrice?: number; yearlyPrice?: number; summary?: string; limits?: PlanLimits }>(req);
   try {
     const plans = await savePlan({
       id: b.id,
@@ -23,6 +24,7 @@ export async function POST(req: Request) {
       monthlyPrice: Number(b.monthlyPrice ?? 0),
       yearlyPrice: Number(b.yearlyPrice ?? 0),
       summary: b.summary,
+      limits: b.limits,
       create: true,
     });
     return Response.json({ plans });
@@ -34,7 +36,7 @@ export async function POST(req: Request) {
 /** Update an existing SaaS plan's name, pricing, or summary (Super Admin only). */
 export async function PATCH(req: Request) {
   if (!isSuperAdmin(req)) return bad("Unauthorized", 401);
-  const b = await body<{ id?: string; name?: string; monthlyPrice?: number; yearlyPrice?: number; summary?: string }>(req);
+  const b = await body<{ id?: string; name?: string; monthlyPrice?: number; yearlyPrice?: number; summary?: string; limits?: PlanLimits }>(req);
   if (!b.id) return bad("Missing plan ID");
   try {
     const plans = await savePlan({
@@ -43,6 +45,7 @@ export async function PATCH(req: Request) {
       monthlyPrice: Number(b.monthlyPrice ?? 0),
       yearlyPrice: Number(b.yearlyPrice ?? 0),
       summary: b.summary,
+      limits: b.limits,
     });
     return Response.json({ plans });
   } catch (e) {

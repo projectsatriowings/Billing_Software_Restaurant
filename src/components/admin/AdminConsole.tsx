@@ -212,7 +212,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           `/r/${t.slug}`,
           t.ownerName,
           t.ownerEmail,
-          PLANS[t.plan].name,
+          PLANS[t.plan]?.name ?? t.plan,
           t.billingCycle,
           t.status,
           fmtDate(t.planExpiresAt),
@@ -245,7 +245,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
         </div>
       </div>
 
-      <nav className="relative z-[1] flex-1 overflow-y-auto">
+      <nav className="no-scrollbar relative z-[1] flex-1 overflow-y-auto">
         {NAV.map((n) => {
           const on = view === n.id;
           const badge = n.id === "clients" ? data.tenants.length : n.id === "renewals" ? attention.length : 0;

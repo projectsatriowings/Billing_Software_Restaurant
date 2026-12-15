@@ -102,7 +102,7 @@ export function SubscriptionsView({ api }: { api: ConsoleApi }) {
                       <td className="px-2.5 py-2.5">
                         <span className="flex items-center gap-1.5">
                           <i className="size-2.5 rounded-[3px]" style={{ background: PLAN_COLOR[t.plan] }} />
-                          {PLANS[t.plan].name}
+                          {PLANS[t.plan]?.name ?? t.plan}
                         </span>
                       </td>
                       <td className="px-2.5 py-2.5">
@@ -331,7 +331,7 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
         <span className="min-w-0">
           <b className="block truncate text-[13px] font-extrabold">{t.name}</b>
           <small className="text-[11.5px] font-semibold text-muted">
-            {PLANS[t.plan].name} {t.billingCycle} · {inr(amountDue(t))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
+            {PLANS[t.plan]?.name ?? t.plan} {t.billingCycle} · {inr(amountDue(t))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
           </small>
         </span>
       </button>
@@ -490,6 +490,12 @@ function PlanModal({ initial, canDelete, onClose, onSaved }: {
   const [monthlyPrice, setMonthlyPrice] = useState(String(initial?.monthlyPrice ?? 1999));
   const [yearlyPrice, setYearlyPrice] = useState(String(initial?.yearlyPrice ?? 19990));
   const [summary, setSummary] = useState(initial?.summary ?? "");
+  const defaultLimits = initial?.limits;
+  const [maxTables, setMaxTables] = useState(defaultLimits?.maxTables != null ? String(defaultLimits.maxTables) : "");
+  const [maxMenuItems, setMaxMenuItems] = useState(defaultLimits?.maxMenuItems != null ? String(defaultLimits.maxMenuItems) : "");
+  const [takeaway, setTakeaway] = useState(defaultLimits?.features.takeaway ?? true);
+  const [separateKitchen, setSeparateKitchen] = useState(defaultLimits?.features.separateKitchen ?? true);
+  const [reports, setReports] = useState(defaultLimits?.features.reports ?? true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -507,6 +513,19 @@ function PlanModal({ initial, canDelete, onClose, onSaved }: {
           monthlyPrice: Number(monthlyPrice),
           yearlyPrice: Number(yearlyPrice),
           summary,
+          limits: {
+            maxTables: maxTables.trim() === "" ? null : Math.max(1, Number(maxTables)),
+            maxMenuItems: maxMenuItems.trim() === "" ? null : Math.max(1, Number(maxMenuItems)),
+            maxKitchens: separateKitchen ? null : 1,
+            features: {
+              menuAndKitchen: true,
+              counterAndPos: true,
+              takeaway,
+              separateKitchen,
+              tableGames: true,
+              reports,
+            },
+          },
         }),
       });
       const json = await res.json().catch(() => null);
@@ -611,6 +630,48 @@ function PlanModal({ initial, canDelete, onClose, onSaved }: {
               className="mt-1 w-full rounded-2xl bg-surface p-3 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-ink"
             />
           </label>
+
+          <div className="rounded-2xl bg-surface p-3 space-y-2.5">
+            <span className="block text-[11.5px] font-extrabold uppercase tracking-wider text-muted">Modules & DB Limits</span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="block">
+                <span className="text-[11px] font-bold text-muted">Max tables (blank = ∞)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={maxTables}
+                  onChange={(e) => setMaxTables(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-3 text-[13px] font-bold outline-none focus:ring-2 focus:ring-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-bold text-muted">Max menu items (blank = ∞)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={maxMenuItems}
+                  onChange={(e) => setMaxMenuItems(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-3 text-[13px] font-bold outline-none focus:ring-2 focus:ring-ink"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-1 text-[12px] font-bold">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={takeaway} onChange={(e) => setTakeaway(e.target.checked)} className="size-4 accent-leaf-500" />
+                Takeaway
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={separateKitchen} onChange={(e) => setSeparateKitchen(e.target.checked)} className="size-4 accent-leaf-500" />
+                Separate kitchens
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={reports} onChange={(e) => setReports(e.target.checked)} className="size-4 accent-leaf-500" />
+                Sales analysis
+              </label>
+            </div>
+          </div>
 
           {error && <p className="rounded-2xl bg-[#fdecea] px-3.5 py-2 text-[12px] font-bold text-nonveg">{error}</p>}
 

@@ -212,7 +212,7 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
   const [manageOpen, setManageOpen] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const [invoicePage, setInvoicePage] = useState(1);
-  const [startDate, setStartDate] = useState(localDay(Date.now()));
+  const [startDate, setStartDate] = useState(() => localDay(Date.now()));
   const [endDate, setEndDate] = useState(localDay(t.planExpiresAt));
   const [schedPlan, setSchedPlan] = useState("");
   const [schedDate, setSchedDate] = useState(localDay(t.planExpiresAt));

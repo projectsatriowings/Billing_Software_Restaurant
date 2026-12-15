@@ -317,6 +317,7 @@ function toState(results: pg.QueryResult[], scope: Scope, now: number): State {
     if (r.key === "wifi" && r.value && typeof r.value === "object") s.settings.wifi = r.value;
     if (r.key === "payments" && r.value && typeof r.value === "object") s.settings.payments = r.value;
     if (r.key === "kitchen_login" && r.value && typeof r.value === "object") s.settings.kitchenLogin = r.value;
+    if (r.key === "tour_seen" && typeof r.value === "number") s.settings.tourSeenAt = r.value;
   }
 
   s.tableConfig = rows.tables.map((r) => ({
@@ -454,6 +455,7 @@ function rowsOf(s: State, now: number): TableRows[] {
   if (s.settings.wifi) settings.set("wifi", { key: "wifi", value: JSON.stringify(s.settings.wifi) });
   if (s.settings.payments) settings.set("payments", { key: "payments", value: JSON.stringify(s.settings.payments) });
   if (s.settings.kitchenLogin) settings.set("kitchen_login", { key: "kitchen_login", value: JSON.stringify(s.settings.kitchenLogin) });
+  if (s.settings.tourSeenAt) settings.set("tour_seen", { key: "tour_seen", value: JSON.stringify(s.settings.tourSeenAt) });
   const tables = map(s.tableConfig, (c) => String(c.table), (c) => ({
     table_no: c.table,
     seats: c.seats,

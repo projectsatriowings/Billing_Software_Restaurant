@@ -663,14 +663,20 @@ export function counterAction(
       delete s.seen[table];
       break;
     }
+    case "tour-seen":
+      // the guide tour opened for this shop: it never starts by itself again, on any device
+      s.settings.tourSeenAt ??= now;
+      break;
     case "request-done": {
       const r = s.tables[table]?.requests.find((q) => q.at === input.at && !q.doneAt);
       if (!r) throw new Error("Already handled");
+      // the guest's "I'm paying by …" ends only when the bill is settled, or the guest would see "Pay now" again
+      if (r.kind.startsWith("pay-")) throw new Error("Settle the bill to finish this — the guest is waiting to pay");
       r.doneAt = now;
       break;
     }
     case "all-requests-done":
-      for (const r of s.tables[table]?.requests ?? []) r.doneAt ??= now;
+      for (const r of s.tables[table]?.requests ?? []) if (!r.kind.startsWith("pay-")) r.doneAt ??= now;
       break;
     case "picked":
       if (!input.roundId) throw new Error("Missing order");

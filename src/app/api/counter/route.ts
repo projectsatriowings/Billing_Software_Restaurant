@@ -23,7 +23,7 @@ export const GET = route({ history: true }, async (req: Request) => {
  *   { action: "picked", roundId }              — waiter took the food from the pass
  *   { action: "layout", layout: { rooms, tables } } — saves the floor plan (Edit layout)
  */
-const NO_TABLE_ACTIONS = new Set(["picked", "save-receipt", "set-round-status", "update-item-qty", "cancel-round"]);
+const NO_TABLE_ACTIONS = new Set(["picked", "tour-seen", "save-receipt", "set-round-status", "update-item-qty", "cancel-round"]);
 
 export const POST = route({ history: true }, async (req: Request) => {
   if (!isStaff(req)) return bad("Staff only", 401);

@@ -20,7 +20,8 @@ const DAY = 86_400_000;
 
 /** What the sign-in / lock screens show about the restaurant. */
 async function tenantView(t: TenantRecord, kitchenLogin: KitchenLogin | null) {
-  const receipt = await withStore({}, () => state().settings.receipt, t).catch(() => null);
+  // a shop that already has tables isn't new: it never gets the tour by itself again
+  const [receipt, tourSeen] = await withStore({}, () => [state().settings.receipt, Boolean(state().settings.tourSeenAt || state().tableConfig.length)] as const, t).catch(() => [null, false] as const);
   const now = Date.now();
   return {
     slug: t.slug,
@@ -37,6 +38,8 @@ async function tenantView(t: TenantRecord, kitchenLogin: KitchenLogin | null) {
     locked: trialEnded(t, now),
     /** has the counter made a Kitchen PIN yet? */
     kitchenPinSet: Boolean(kitchenLogin),
+    /** has the counter's guide tour already opened once for this shop? */
+    tourSeen,
   };
 }
 

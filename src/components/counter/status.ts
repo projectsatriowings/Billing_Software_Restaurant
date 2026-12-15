@@ -55,16 +55,32 @@ export interface Attention {
   ref?: number | string;
   /** takeaway token (table is 0) */
   token?: number;
+  /** bill only: how the guest said they're paying (from their "I'm paying by …" request) */
+  pay?: string;
 }
+
+/** Short words for the guest's chosen way to pay, on the counter's bill chip. */
+export const PAY_CLAIM: Record<string, string> = {
+  cash: "Paying cash",
+  card: "Paying by card",
+  upi: "Says paid by UPI",
+};
 
 export function attentionOf(v: CounterView | null, now: number): Attention[] {
   if (!v) return [];
   const out: Attention[] = [];
   for (const t of v.tables) {
-    if (t.status === "bill" && t.billRequestedAt) {
-      out.push({ key: `bill-${t.table}-${t.billRequestedAt}`, table: t.table, at: t.billRequestedAt, kind: "bill", title: `Table ${t.table} wants the bill`, detail: `${rupees(t.total)} · waiting ${ago(now - t.billRequestedAt)}` });
+    // The guest's "I'm paying by …" belongs to the bill: one Settle chip, never a separate "Done"
+    // (marking it done would send the guest back to "Pay now" while the waiter is still collecting).
+    const claim = t.paidAt ? undefined : t.requests.findLast((r) => r.kind.startsWith("pay-"));
+    const pay = claim?.kind.slice(4);
+    if ((t.status === "bill" && t.billRequestedAt) || claim) {
+      const at = t.billRequestedAt ?? claim!.at;
+      const what = pay ? (PAY_CLAIM[pay] ?? `Paying by ${pay}`).toLowerCase() : "wants the bill";
+      out.push({ key: `bill-${t.table}-${at}-${pay ?? ""}`, table: t.table, at, kind: "bill", pay, title: `Table ${t.table} ${what}`, detail: `${rupees(t.total)} · waiting ${ago(now - at)}` });
     }
     for (const r of t.requests) {
+      if (r.kind.startsWith("pay-")) continue;
       out.push({ key: `req-${t.table}-${r.at}`, table: t.table, at: r.at, kind: "request", title: `Table ${t.table}: ${lowerFirst(requestLabel(r.kind))}`, detail: ago(now - r.at), ref: r.at });
     }
     for (const id of t.readyRounds) {

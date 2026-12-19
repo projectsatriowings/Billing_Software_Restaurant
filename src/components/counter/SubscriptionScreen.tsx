@@ -125,6 +125,7 @@ export function SubscriptionScreen() {
                     ? "Plan renewed successfully!"
                     : `Upgraded to ${orderJson.planName} plan!`,
               });
+              window.dispatchEvent(new Event("subscription-updated"));
               await load();
             }
           } catch {

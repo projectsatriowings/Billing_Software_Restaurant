@@ -8,10 +8,10 @@ export async function POST(req: Request) {
   const t = (await signedInTenant(req)) ?? (b.slug ? await resolveTenant(String(b.slug)).catch(() => null) : null);
   if (!t) return bad("Sign in first", 401);
 
-  const keyId = process.env.PLATFORM_RAZORPAY_KEY_ID;
-  const keySecret = process.env.PLATFORM_RAZORPAY_KEY_SECRET;
+  const keyId = process.env.PLATFORM_RAZORPAY_KEY_ID?.trim() || process.env.RAZORPAY_KEY_ID?.trim();
+  const keySecret = process.env.PLATFORM_RAZORPAY_KEY_SECRET?.trim() || process.env.RAZORPAY_KEY_SECRET?.trim();
   if (!keyId || !keySecret) {
-    return bad("Razorpay is not configured on the server", 500);
+    return bad("Razorpay is not configured on the server. Add PLATFORM_RAZORPAY_KEY_ID and PLATFORM_RAZORPAY_KEY_SECRET in .env.local.", 500);
   }
 
   const planId = String(b.planId ?? t.plan).trim().toLowerCase();

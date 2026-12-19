@@ -23,6 +23,10 @@ export interface AdminTenant {
   totalPaid: number;
   autopay?: boolean;
   razorpaySubId?: string | null;
+  /** when Super Admin last sent an in-app payment reminder popup */
+  paymentReminderAt?: string | null;
+  /** optional message shown inside the restaurant's payment reminder popup */
+  paymentReminderMsg?: string;
 }
 
 export type SubscriptionMethod = "upi" | "bank" | "card" | "cash" | "online" | "other";
@@ -43,7 +47,7 @@ export interface AdminPayment {
   paidAt: string;
 }
 
-export type AdminEventKind = "signup" | "created" | "payment" | "plan" | "status" | "trial" | "edit" | "deleted";
+export type AdminEventKind = "signup" | "created" | "payment" | "plan" | "status" | "trial" | "reminder" | "edit" | "deleted";
 
 export interface AdminEvent {
   id: string;

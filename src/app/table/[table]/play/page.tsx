@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { PlayScreen } from "@/components/play/PlayScreen";
 
 export const metadata: Metadata = {
-  title: "Games · ABC Restaurant",
+  title: "Games · Atriowings",
 };
 
 export default function PlayPage({ params }: PageProps<"/table/[table]/play">) {

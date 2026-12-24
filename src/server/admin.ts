@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { AdminEvent, AdminHealth, AdminOverview, AdminPayment, AdminUsageView, RevenueMonth, SubscriptionMethod, TenantUsage } from "@/lib/admin-types";
 import { addPeriod, PLANS, periodPrice, type BillingCycle, type PlanId } from "@/lib/plans";
 import { startOfDay } from "./clock";
-import { ensureMasterReady, evictTenantCache, listTenants, logEvent, masterQuery, neonFetch, resolveTenant } from "./master";
+import { ensureMasterReady, evictTenantCache, getPlan, listPlans, listTenants, logEvent, masterQuery, neonFetch, resolveTenant } from "./master";
 
 const METHODS = new Set<SubscriptionMethod>(["upi", "bank", "card", "cash", "online", "other"]);
 
@@ -27,8 +27,10 @@ export async function recordPayment(input: { tenantId: string; amount?: number; 
   if (!cur.rowCount) throw new Error("Client not found");
   const t = cur.rows[0];
   const cycle: BillingCycle = t.billing_cycle === "yearly" ? "yearly" : "monthly";
-  const plan: PlanId = t.plan in PLANS ? t.plan : "starter";
-  const amount = input.amount === undefined || input.amount === null ? periodPrice(plan, cycle) : Math.round(Number(input.amount) * 100) / 100;
+  const planRow = await getPlan(t.plan);
+  const plan: PlanId = planRow?.id ?? (t.plan in PLANS ? t.plan : "starter");
+  const defaultAmt = planRow ? (cycle === "yearly" ? planRow.yearlyPrice : planRow.monthlyPrice) : periodPrice(plan, cycle);
+  const amount = input.amount === undefined || input.amount === null ? defaultAmt : Math.round(Number(input.amount) * 100) / 100;
   if (!Number.isFinite(amount) || amount < 0 || amount > 10_000_000) throw new Error("Enter the amount received");
   const method = (METHODS.has(input.method as SubscriptionMethod) ? input.method : "upi") as SubscriptionMethod;
   const paidAt = input.paidAt ? new Date(input.paidAt) : new Date();
@@ -48,7 +50,7 @@ export async function recordPayment(input: { tenantId: string; amount?: number; 
   );
   await masterQuery(`UPDATE tenants SET plan_expires_at = $2, status = 'active' WHERE id = $1`, [input.tenantId, end]);
   evictTenantCache(t.slug);
-  await logEvent("payment", `paid ₹${amount.toLocaleString("en-IN")} · ${PLANS[plan].name} ${cycle} · ${invoiceNo}`, { id: input.tenantId, name: t.name });
+  await logEvent("payment", `paid ₹${amount.toLocaleString("en-IN")} · ${planRow?.name ?? PLANS[plan]?.name ?? plan} ${cycle} · ${invoiceNo}`, { id: input.tenantId, name: t.name });
   return invoiceNo;
 }
 
@@ -128,9 +130,12 @@ export async function adminOverview(): Promise<AdminOverview> {
     if (m) m.newClients++;
   }
 
+  const plans = await listPlans();
+
   return {
     now,
     tenants,
+    plans,
     revenue,
     payments: pay.rows.map((p) => ({
       id: p.id,

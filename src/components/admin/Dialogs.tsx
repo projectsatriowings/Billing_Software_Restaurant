@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowRight, Check, Database, Loader2 } from "lucide-react";
+import { ArrowRight, BellRing, Check, Database, Loader2, Mail } from "lucide-react";
 import type { AdminTenant, SubscriptionMethod } from "@/lib/admin-types";
-import { addPeriod, PLAN_LIST, PLANS, periodPrice, TRIAL_DAYS, type BillingCycle, type PlanId, type TenantStatus } from "@/lib/plans";
-import { field, Field, fmtDate, inr, localDay, Modal, toSlug } from "./kit";
+import { addPeriod, PLAN_LIST, planById, PLANS, periodPrice, TRIAL_DAYS, type BillingCycle, type PlanId, type PlanInfo, type TenantStatus } from "@/lib/plans";
+import { dueInfo, field, Field, fmtDate, inr, localDay, Modal, Pill, reminderMailto, toSlug } from "./kit";
 
 export const METHOD_LABEL: Record<SubscriptionMethod, string> = { upi: "UPI", bank: "Bank transfer", card: "Card", cash: "Cash", online: "Online (Razorpay)", other: "Other" };
 
@@ -15,7 +15,7 @@ export function AddClientModal({ onClose, onSubmit }: { onClose: () => void; onS
   const [ownerName, setOwnerName] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [staffPin, setStaffPin] = useState("1234");
-  const [plan, setPlan] = useState<PlanId>("growth");
+  const [plan, setPlan] = useState<PlanId>(PLAN_LIST[0].id);
   const [status, setStatus] = useState<TenantStatus>("trial");
   const [billingCycle, setBillingCycle] = useState<BillingCycle>("monthly");
   const [notes, setNotes] = useState("");
@@ -108,7 +108,7 @@ export function AddClientModal({ onClose, onSubmit }: { onClose: () => void; onS
         </div>
 
         <p className="rounded-2xl bg-leaf-50 px-3.5 py-2.5 text-[12px] font-bold text-leaf-600">
-          {PLANS[plan].name}: {inr(periodPrice(plan, billingCycle))} / {billingCycle === "yearly" ? "year" : "month"} · {PLANS[plan].summary}
+          {planById(plan).name}: {inr(periodPrice(plan, billingCycle))} / {billingCycle === "yearly" ? "year" : "month"} · {planById(plan).summary}
           {status === "trial" && ` · ${TRIAL_DAYS}-day free trial first`}
         </p>
 
@@ -196,7 +196,7 @@ export function RecordPaymentModal({
           >
             {tenants.map((x) => (
               <option key={x.id} value={x.id}>
-                {x.name} — {PLANS[x.plan].name} {x.billingCycle}
+                {x.name} — {PLANS[x.plan]?.name ?? x.plan} {x.billingCycle}
               </option>
             ))}
           </select>
@@ -238,6 +238,93 @@ export function RecordPaymentModal({
         >
           {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} Save payment & invoice
         </button>
+      </form>
+    </Modal>
+  );
+}
+
+export function RemindPaymentModal({
+  tenant,
+  plans,
+  now,
+  onClose,
+  onSubmit,
+}: {
+  tenant: AdminTenant;
+  plans?: readonly PlanInfo[];
+  now: number;
+  onClose: () => void;
+  onSubmit: (message: string) => Promise<void>;
+}) {
+  const d = dueInfo(tenant, now);
+  const plan = planById(tenant.plan, plans);
+  const due = tenant.billingCycle === "yearly" ? plan.yearlyPrice : plan.monthlyPrice;
+  const defaultMsg =
+    tenant.status === "trial"
+      ? `Your free trial ${d.kind === "trial-ended" ? "has ended" : `ends on ${fmtDate(tenant.planExpiresAt)}`}. Pay ${inr(due)} (${tenant.billingCycle}) via Razorpay to activate your plan.`
+      : d.kind === "overdue"
+        ? `Your subscription payment (${inr(due)}) was due on ${fmtDate(tenant.planExpiresAt)}. Complete payment via Razorpay to continue uninterrupted.`
+        : `Your ${plan.name} subscription (${inr(due)}) renews on ${fmtDate(tenant.planExpiresAt)}. Pay via Razorpay to renew or upgrade anytime.`;
+
+  const [message, setMessage] = useState(tenant.paymentReminderMsg || defaultMsg);
+  const [busy, setBusy] = useState(false);
+
+  return (
+    <Modal
+      title={`Send payment reminder`}
+      sub="Shows a live payment popup on the restaurant's counter with a Razorpay Pay button. When payment finishes and is verified, their plan activates or upgrades automatically."
+      onClose={onClose}
+      width={480}
+    >
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          setBusy(true);
+          await onSubmit(message.trim());
+          setBusy(false);
+        }}
+        className="space-y-3.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-surface px-4 py-3">
+          <div>
+            <b className="block text-[14px] font-extrabold text-ink">{tenant.name}</b>
+            <small className="text-[12px] font-semibold text-muted">
+              {plan.name} · {tenant.billingCycle} · {inr(due)}
+            </small>
+          </div>
+          <Pill cls={d.cls}>{d.label}</Pill>
+        </div>
+
+        <Field label="Message shown in popup">
+          <textarea
+            rows={3}
+            maxLength={300}
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            placeholder="Write a short reminder message…"
+            className="mt-1 w-full resize-none rounded-2xl bg-surface px-3.5 py-2.5 text-[13px] font-semibold text-ink outline-none focus:bg-white focus:ring-2 focus:ring-ink"
+          />
+          <span className="mt-1 block text-right text-[11px] font-semibold text-muted">{message.length}/300</span>
+        </Field>
+
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="submit"
+            disabled={busy}
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-leaf-500 px-5 text-[13.5px] font-extrabold text-white hover:bg-leaf-600 disabled:opacity-45"
+          >
+            {busy ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" />}
+            Send reminder popup
+          </button>
+          {tenant.ownerEmail && (
+            <a
+              href={reminderMailto(tenant, now)}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-extrabold text-ink hover:bg-line"
+            >
+              <Mail className="size-4" /> Email
+            </a>
+          )}
+        </div>
       </form>
     </Modal>
   );

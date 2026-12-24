@@ -8,7 +8,7 @@ import { state, TrialEndedError, withStore } from "@/server/db";
 import { guestMenu } from "@/server/menu";
 
 export const metadata: Metadata = {
-  title: "Menu · ABC Restaurant",
+  title: "Menu · Atriowings",
 };
 
 export default function TableHomePage({ params }: PageProps<"/table/[table]">) {

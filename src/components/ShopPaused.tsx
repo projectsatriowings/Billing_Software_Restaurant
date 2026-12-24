@@ -3,7 +3,7 @@ import { Store } from "lucide-react";
 /** Guests' screen when the restaurant's free trial has ended and it hasn't chosen a plan yet. */
 export function ShopPaused() {
   return (
-    <div className="grid min-h-dvh place-items-center bg-backdrop p-6 text-ink">
+    <div className="grid min-h-dvh place-items-center bg-backdrop p-6 text-ink-text">
       <div className="w-full max-w-[380px] rounded-[32px] bg-white p-8 text-center shadow-lift">
         <span className="mx-auto grid size-16 place-items-center rounded-full bg-leaf-100 text-leaf-600">
           <Store className="size-7" />

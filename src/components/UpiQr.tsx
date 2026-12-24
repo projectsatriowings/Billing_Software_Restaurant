@@ -55,10 +55,10 @@ export function UpiCollectModal({ payments, amount, note, title, onPaid, onClose
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
-      className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 grid place-items-center bg-scrim/45 p-6 backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
-      <motion.div initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} role="dialog" aria-modal="true" aria-label={title} className="relative w-[380px] max-w-full rounded-3xl bg-white p-6 text-center text-ink shadow-lift">
+      <motion.div initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} role="dialog" aria-modal="true" aria-label={title} className="relative w-[380px] max-w-full rounded-3xl bg-white p-6 text-center text-ink-text shadow-lift">
         <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-surface hover:bg-line">
           <X className="size-4" />
         </button>
@@ -67,7 +67,7 @@ export function UpiCollectModal({ payments, amount, note, title, onPaid, onClose
         <UpiQr payments={payments} amount={amount} note={note} className="mx-auto mt-4 size-56" />
         <p className="mt-3 text-[13.5px] font-extrabold">{payments.payeeName || payments.upiId}</p>
         <p className="text-[12px] font-semibold text-muted">{payments.upiId}</p>
-        <p className="mt-3 rounded-2xl bg-surface px-3 py-2 text-[12px] font-semibold text-ink/70">
+        <p className="mt-3 rounded-2xl bg-surface px-3 py-2 text-[12px] font-semibold text-ink-text/70">
           Ask the guest to scan with any UPI app. Mark it paid when the money shows in your UPI app or soundbox.
         </p>
         <button

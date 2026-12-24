@@ -76,7 +76,7 @@ export function FocusPanel({ t, room, shop, payments, menu, now, onPay, onCleane
         <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-b from-transparent to-white/90" />
         <div className="absolute bottom-3 left-4">
           <b className="block text-[30px] leading-none font-extrabold tracking-tight">Table {t.table}</b>
-          <p className="mt-1 text-[12px] font-semibold text-ink/60">
+          <p className="mt-1 text-[12px] font-semibold text-ink-text/60">
             {t.seats ? `${t.seats} seats · ` : ""}
             {t.status === "free" ? "Ready for guests" : `${s.short} ${ago(now - t.since)}`}
             {t.customerName && t.rounds > 0 && t.customerName !== "Dine In Guest" ? ` · ${t.customerName}` : ""}
@@ -117,7 +117,7 @@ export function FocusPanel({ t, room, shop, payments, menu, now, onPay, onCleane
             {t.dishes.map((d, i) => (
               <div key={d.id} style={{ "--i": i } as React.CSSProperties} className="rise flex items-center gap-2.5 border-b border-dashed border-line py-1">
                 <span className="relative size-9 shrink-0 overflow-hidden rounded-xl bg-surface">
-                  <Image src={d.image} alt="" fill sizes="36px" className="object-cover" />
+                  <Image src={d.image} alt="" fill sizes="36px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
                 </span>
                 <div className="min-w-0">
                   <b className="block truncate text-[13px] font-extrabold">{d.name}</b>
@@ -128,10 +128,10 @@ export function FocusPanel({ t, room, shop, payments, menu, now, onPay, onCleane
               </div>
             ))}
             {t.notes.map((n, i) => (
-              <div key={i} className="mt-2 flex items-start gap-2 rounded-2xl bg-[#fff4ec] px-3 py-2 text-[11.5px] font-semibold text-ink/80">
+              <div key={i} className="mt-2 flex items-start gap-2 rounded-2xl bg-[#fff4ec] px-3 py-2 text-[11.5px] font-semibold text-ink-text/80">
                 <StickyNote className="mt-px size-[15px] shrink-0 text-spice" />
                 <span>
-                  <b className="font-extrabold text-ink">Note:</b> {n}
+                  <b className="font-extrabold text-ink-text">Note:</b> {n}
                 </span>
               </div>
             ))}

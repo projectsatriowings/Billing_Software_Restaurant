@@ -18,6 +18,7 @@ import { OrderSummary } from "./OrderSummary";
 import type { QuickRequest } from "./QuickRequestSheet";
 import { QuickRequestSheet } from "./QuickRequestSheet";
 import { WaiterCard } from "./WaiterCard";
+import { useTableHref } from "@/components/TableLinks";
 
 type Toast = { id: number; icon: "waiter" | "bill" | "ok"; text: string };
 
@@ -36,6 +37,7 @@ const MASCOT_PILL: Partial<Record<MascotState, string>> = {
 };
 
 export function OrdersScreen({ table, mascotClips }: { table: number; mascotClips: readonly MascotState[] }) {
+  const tableHref = useTableHref();
   const live = useLive<TableView>(`/api/tables/${table}`);
   const now = useServerNow(live.offset);
   const view = live.data;
@@ -45,11 +47,13 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
   const [toast, setToast] = useState<Toast | null>(null);
   // All items across order rounds. Statuses come from the kitchen (via the server, polled every 2 s);
   // the times are used for the countdown.
-  const items = useMemo(() => (view?.rounds ?? []).flatMap((r) => r.items), [view]);
+  const items = useMemo(() => (view?.rounds ?? []).flatMap((r) => r.items.map((i) => ({ ...i, by: r.by?.trim() || undefined }))), [view]);
   const hasOrder = items.length > 0;
   const stage: OrderStage = hasOrder ? stageOf(items) : "placed";
   const serviceChargePct = view?.shop.serviceChargePct ?? 0;
-  const bill = useMemo(() => billOf(items, serviceChargePct, view?.discount), [items, serviceChargePct, view?.discount]);
+  const cgstPct = view?.shop.cgstPct ?? 2.5;
+  const sgstPct = view?.shop.sgstPct ?? 2.5;
+  const bill = useMemo(() => billOf(items, serviceChargePct, view?.discount, { cgstPct, sgstPct }), [items, serviceChargePct, view?.discount, cgstPct, sgstPct]);
   const paid = Boolean(view?.paidAt);
   const waiterCalled = Boolean(view?.lastWaiterCallAt && now - view.lastWaiterCallAt < 60_000);
   const waiterFirstName = meta.waiter.name.split(" ")[0];
@@ -158,8 +162,8 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
               )}
               <ItemCards items={items} now={now} />
               <Link
-                href={`/table/${table}`}
-                className="flex h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink/15 text-[13.5px] font-semibold text-ink/70"
+                href={tableHref(`/table/${table}`)}
+                className="flex h-12 items-center justify-center gap-2 rounded-full border-[1.5px] border-dashed border-ink-text/15 text-[13.5px] font-semibold text-ink-text/70"
               >
                 <UtensilsCrossed className="size-4" /> Order more — it joins the same bill
               </Link>
@@ -177,7 +181,10 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
                 table={table}
                 phones={view.rounds.length}
                 subtotal={bill.subtotal}
-                gst={bill.gst}
+                cgstPct={cgstPct}
+                sgstPct={sgstPct}
+                cgst={bill.cgst}
+                sgst={bill.sgst}
                 serviceChargePct={serviceChargePct}
                 serviceCharge={bill.serviceCharge}
                 discount={view.discount}
@@ -185,6 +192,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
                 total={bill.total}
                 billRequested={Boolean(view.billRequestedAt)}
                 paid={paid}
+                served={stage === "served"}
                 onRequestBill={requestBill}
               />
             </>
@@ -204,7 +212,7 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
               exit={{ y: 10, opacity: 0 }}
               className="flex items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2 text-[13px] font-semibold text-white shadow-nav"
             >
-              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-ink">
+              <span className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-ink-text">
                 {toast.icon === "waiter" ? <BellRing className="size-4" /> : toast.icon === "bill" ? <ReceiptText className="size-4" /> : <Check className="size-4" strokeWidth={2.6} />}
               </span>
               {toast.text}
@@ -220,12 +228,13 @@ export function OrdersScreen({ table, mascotClips }: { table: number; mascotClip
 }
 
 function EmptyOrders({ table }: { table: number }) {
+  const tableHref = useTableHref();
   return (
     <section className="rounded-[28px] bg-surface p-6 text-center">
       <p className="text-[18px] font-extrabold">Nothing ordered yet</p>
-      <p className="mt-1 text-[13px] text-muted">Pick something from the menu — Chef Arjun starts cooking the moment you order.</p>
+      <p className="mt-1 text-[13px] text-muted">Pick something from the menu — the chef starts cooking the moment you order.</p>
       <Link
-        href={`/table/${table}`}
+        href={tableHref(`/table/${table}`)}
         className="mx-auto mt-5 flex h-12 w-fit items-center gap-2 rounded-full bg-ink pr-2 pl-5 text-[14px] font-semibold text-white"
       >
         Browse the menu

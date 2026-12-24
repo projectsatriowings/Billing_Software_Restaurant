@@ -47,7 +47,7 @@ export function WifiCard({ wifi }: { wifi: { ssid: string; password: string } })
           <p className="truncate text-[11.5px] font-medium text-muted">
             {password ? (
               <>
-                Password: <span className="font-mono text-ink">{password}</span>
+                Password: <span className="font-mono text-ink-text">{password}</span>
               </>
             ) : (
               "No password needed"
@@ -74,7 +74,7 @@ export function WifiCard({ wifi }: { wifi: { ssid: string; password: string } })
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <div className="flex items-center gap-4 p-3">
               <div className="size-28 shrink-0 overflow-hidden rounded-2xl bg-white p-1.5" dangerouslySetInnerHTML={{ __html: svg }} />
-              <p className="text-[12.5px] leading-relaxed text-ink/70">
+              <p className="text-[12.5px] leading-relaxed text-ink-text/70">
                 Friends at your table can <b>scan this with their camera</b> to join the Wi-Fi — then open the table QR to play along.
               </p>
             </div>

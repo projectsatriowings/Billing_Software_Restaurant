@@ -1,20 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { GuestShopBadge } from "@/components/ShopLogo";
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, BellRing, Search, ShoppingBag, UtensilsCrossed, X } from "lucide-react";
+import { ArrowRight, BellRing, Search, ShoppingBag, X } from "lucide-react";
 import { BottomNav } from "@/components/BottomNav";
 import { HERO_PATH, VIEW_H, VIEW_W, pctY } from "@/components/orders/geometry";
+import type { TableView } from "@/lib/api-types";
 import { indexMenu, type MenuView } from "@/lib/menu";
 import { GST_RATE, formatINR } from "@/lib/order";
 import { countOf, useTable } from "@/lib/table-store";
 import { useLive } from "@/lib/use-live";
-import { CartSheet } from "./CartSheet";
+import { CartSheet, type AlreadyOrdered } from "./CartSheet";
 import { CategoryArc } from "./CategoryArc";
 import { DishCard } from "./DishCard";
+import { useTableHref } from "@/components/TableLinks";
 
-export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
+export function HomeScreen({ table, initialMenu, shopName = "Restaurant" }: { table: number; initialMenu: MenuView; shopName?: string }) {
+  const tableHref = useTableHref();
   const router = useRouter();
   const store = useTable(table);
   const [selected, setSelected] = useState(0);
@@ -23,14 +27,46 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
   const [query, setQuery] = useState("");
   const [cartOpen, setCartOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
+  // the bell on the menu page: tells the counter this table needs a waiter (same call as the Orders page)
+  const callWaiter = async () => {
+    try {
+      const res = await fetch(`/api/tables/${table}/requests`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "waiter" }),
+      });
+      if (!res.ok) throw new Error(((await res.json().catch(() => null)) as { error?: string } | null)?.error ?? "Couldn't call the waiter. Please try again");
+      setToast(`A waiter is on the way to Table ${table}`);
+    } catch (e) {
+      setToast(e instanceof Error ? e.message : "Couldn't call the waiter. Please try again");
+    }
+  };
   const [note, setNote] = useState("");
+  // the guest's name on their orders (same one the Play page keeps), so friends at the table see who ordered what
+  const savedName = useSyncExternalStore(subscribeName, () => localStorage.getItem(NAME_KEY) ?? "", () => "");
+  const [nameDraft, setNameDraft] = useState<string | null>(null);
+  const name = nameDraft ?? savedName;
+  // what this table has already ordered (from every phone), to flag the same dish ordered twice
+  const [ordered, setOrdered] = useState<AlreadyOrdered>({});
+  const refreshOrdered = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/tables/${table}`, { cache: "no-store" });
+      if (res.ok) setOrdered(alreadyOrdered((await res.json()) as TableView));
+    } catch {
+      /* offline for a moment: keep what we had */
+    }
+  }, [table]);
+  const openCart = () => {
+    setCartOpen(true);
+    void refreshOrdered();
+  };
   const searchInput = useRef<HTMLInputElement>(null);
   // the live menu: edits from the counter and dishes the kitchen switched off (checked every 15 s)
   const live = useLive<MenuView>("/api/menu", 15_000);
   // let the counter know a guest is at this table while the menu is open (every 30 s)
   useEffect(() => {
     let timer: ReturnType<typeof setInterval> | undefined;
-    const ping = () => void fetch(`/api/tables/${table}`, { cache: "no-store" }).catch(() => {});
+    const ping = () => void refreshOrdered();
     const start = () => {
       ping();
       clearInterval(timer);
@@ -43,7 +79,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
       clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [table]);
+  }, [refreshOrdered]);
   const menu = live.data ?? initialMenu;
   const categories = menu.categories;
   const lookup = useMemo(() => indexMenu(categories), [categories]);
@@ -81,13 +117,17 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
       const res = await fetch(`/api/tables/${table}/orders`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ lines: cart, note, by: localStorage.getItem("abc-player-name") ?? undefined }),
+        body: JSON.stringify({ lines: cart, note, by: name.trim() || undefined }),
       });
+      if (name.trim() && name.trim() !== savedName) {
+        localStorage.setItem(NAME_KEY, name.trim());
+        window.dispatchEvent(new Event("abc-player"));
+      }
       if (!res.ok) throw new Error((await res.json().catch(() => null))?.error ?? "Couldn't place the order");
       store.clearCart();
       setNote("");
       setCartOpen(false);
-      router.push(`/table/${table}/orders`);
+      router.push(tableHref(`/table/${table}/orders`));
     } catch (e) {
       setToast(e instanceof Error ? e.message : "Couldn't place the order");
     } finally {
@@ -103,8 +143,8 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
           <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true">
             <defs>
               <linearGradient id="homeHeroG" x1="0" y1="0" x2="0.35" y2="1">
-                <stop offset="0" stopColor="#EAF4DC" />
-                <stop offset="1" stopColor="#CFE5B4" />
+                <stop offset="0" style={{ stopColor: "var(--color-hero-top)" }} />
+                <stop offset="1" style={{ stopColor: "var(--color-hero-bottom)" }} />
               </linearGradient>
               <clipPath id="homeHeroClip">
                 <path d={HERO_PATH} />
@@ -130,18 +170,16 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
 
           {/* top bar */}
           <div className="pointer-events-none absolute inset-x-4 top-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-[380px]:inset-x-5">
-            <div className="grid size-11 place-items-center rounded-full bg-white text-leaf-600 shadow-soft">
-              <UtensilsCrossed className="size-5" strokeWidth={2.2} />
-            </div>
+            <GuestShopBadge />
             <div className="text-center whitespace-nowrap">
               <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">{shopName}</h1>
-              <p className="text-[11.5px] font-medium text-ink/55">Table {table} · Dine-in</p>
+              <p className="text-[11.5px] font-medium text-ink-text/55">Table {table} · Dine-in</p>
             </div>
             <div className="pointer-events-auto flex justify-self-end gap-2">
               <RoundButton label="Search the menu" onClick={() => setSearchOpen((o) => !o)}>
                 {searchOpen ? <X className="size-[18px]" strokeWidth={2.2} /> : <Search className="size-[18px]" strokeWidth={2.2} />}
               </RoundButton>
-              <RoundButton label={`Cart, ${cartCount} items`} onClick={() => setCartOpen(true)}>
+              <RoundButton label={`Cart, ${cartCount} items`} onClick={openCart}>
                 <ShoppingBag className="size-[18px]" strokeWidth={2.2} />
                 <AnimatePresence>
                   {cartCount > 0 && (
@@ -163,7 +201,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
           {/* greeting */}
           <div className="pointer-events-none absolute inset-x-0 text-center" style={{ top: pctY(82) }}>
             <p className="text-[20px] leading-tight font-extrabold tracking-tight">What are you craving?</p>
-            <p className="mt-1 text-[11.5px] font-medium text-ink/50">Swipe the curve to explore ↺ ↻</p>
+            <p className="mt-1 text-[11.5px] font-medium text-ink-text/50">Swipe the curve to explore ↺ ↻</p>
           </div>
         </header>
 
@@ -223,7 +261,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
               className="flex shrink-0 items-center gap-2 rounded-full bg-surface py-1.5 pr-1.5 pl-3 text-[12px] font-bold text-veg"
             >
               Veg
-              <span className={`relative h-[18px] w-8 rounded-full transition-colors ${vegOnly ? "bg-veg" : "bg-ink/15"}`}>
+              <span className={`relative h-[18px] w-8 rounded-full transition-colors ${vegOnly ? "bg-veg" : "bg-scrim/15"}`}>
                 <span className={`absolute top-0.5 size-3.5 rounded-full bg-white shadow transition-[left] ${vegOnly ? "left-4" : "left-0.5"}`} />
               </span>
             </button>
@@ -264,7 +302,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
           >
             <button
               type="button"
-              onClick={() => setCartOpen(true)}
+              onClick={openCart}
               className="flex h-14 w-full items-center gap-3 rounded-full bg-leaf-500 pr-2 pl-2 text-white shadow-lift"
             >
               <span className="grid size-10 place-items-center rounded-full bg-white text-[14px] font-extrabold text-leaf-600">{cartCount}</span>
@@ -292,7 +330,7 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
               exit={{ y: -10, opacity: 0 }}
               className="flex items-center gap-2.5 rounded-full bg-ink py-2 pr-5 pl-2 text-[13px] font-semibold text-white shadow-nav"
             >
-              <span className="grid size-8 place-items-center rounded-full bg-white text-ink">
+              <span className="grid size-8 place-items-center rounded-full bg-white text-ink-text">
                 <BellRing className="size-4" />
               </span>
               {toast}
@@ -312,12 +350,40 @@ export function HomeScreen({ table, initialMenu, shopName = "ABC Restaurant" }: 
         onPlace={() => void placeOrder()}
         note={note}
         onNote={setNote}
+        name={name}
+        onName={setNameDraft}
+        ordered={ordered}
         soldOut={soldOut}
         placing={placing}
       />
-      <BottomNav table={table} active="home" onCallWaiter={() => setToast(`A waiter is on the way to Table ${table}`)} />
+      <BottomNav table={table} active="home" onCallWaiter={callWaiter} />
     </div>
   );
+}
+
+const NAME_KEY = "abc-player-name";
+
+function subscribeName(cb: () => void) {
+  window.addEventListener("storage", cb);
+  window.addEventListener("abc-player", cb);
+  return () => {
+    window.removeEventListener("storage", cb);
+    window.removeEventListener("abc-player", cb);
+  };
+}
+
+/** Dishes already on this table's open bill: how many, and who ordered them. */
+function alreadyOrdered(view: TableView): AlreadyOrdered {
+  if (view.paidAt) return {};
+  const out: AlreadyOrdered = {};
+  for (const r of view.rounds)
+    for (const it of r.items) {
+      const o = (out[it.menuId] ??= { qty: 0, names: [] });
+      o.qty += it.qty;
+      const who = r.by?.trim();
+      if (who && !o.names.includes(who)) o.names.push(who);
+    }
+  return out;
 }
 
 function RoundButton({ label, onClick, children }: { label: string; onClick: () => void; children: React.ReactNode }) {
@@ -326,7 +392,7 @@ function RoundButton({ label, onClick, children }: { label: string; onClick: () 
       type="button"
       aria-label={label}
       onClick={onClick}
-      className="relative grid size-11 place-items-center rounded-full bg-white text-ink shadow-soft transition active:scale-95"
+      className="relative grid size-11 place-items-center rounded-full bg-white text-ink-text shadow-soft transition active:scale-95"
     >
       {children}
     </button>

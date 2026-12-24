@@ -60,6 +60,7 @@ export function MenuScreen() {
   const [cat, setCat] = useState<string>("all");
   const [filter, setFilter] = useState<Filter>("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
   // which dish the editor shows: an id, "new", or null = the first one on screen
   const [picked, setPicked] = useState<string | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -90,24 +91,30 @@ export function MenuScreen() {
   );
 
   const all: Dish[] = useMemo(() => (v?.categories ?? []).flatMap((c) => c.items.map((i) => ({ ...i, categoryId: c.id }))), [v]);
+  const catNames = useMemo(() => new Map((v?.categories ?? []).map((c) => [c.id, c.name])), [v]);
   const soldOut = useMemo(() => new Set(v?.soldOut ?? []), [v]);
+  const q = query.trim().replace(/\s+/g, " ").toLowerCase();
+  const category = (v?.categories ?? []).find((c) => c.id === cat) ?? null;
+
+  const shown = useMemo(
+    () =>
+      all.filter(
+        (d) =>
+          (!category || d.categoryId === category.id) &&
+          (!q || `${d.name} ${d.note} ${catNames.get(d.categoryId) ?? ""}`.replace(/\s+/g, " ").toLowerCase().includes(q)) &&
+          (filter === "all" ||
+            (filter === "veg" && d.isVeg) ||
+            (filter === "nonveg" && !d.isVeg) ||
+            (filter === "soldout" && soldOut.has(d.id)) ||
+            (filter === "hidden" && d.hidden)),
+      ),
+    [all, category, q, catNames, filter, soldOut],
+  );
 
   if (!v) {
     return <PageSkeleton error={live.error} cards={3} tiles={8} />;
   }
 
-  const category = v.categories.find((c) => c.id === cat) ?? null;
-  const q = query.trim().toLowerCase();
-  const shown = all.filter(
-    (d) =>
-      (!category || d.categoryId === category.id) &&
-      (!q || `${d.name} ${d.note}`.toLowerCase().includes(q)) &&
-      (filter === "all" ||
-        (filter === "veg" && d.isVeg) ||
-        (filter === "nonveg" && !d.isVeg) ||
-        (filter === "soldout" && soldOut.has(d.id)) ||
-        (filter === "hidden" && d.hidden)),
-  );
   const editing = picked === "new" ? null : (all.find((d) => d.id === picked) ?? shown[0] ?? null);
   const newIn = category?.id ?? v.categories[0]?.id ?? "";
 
@@ -137,29 +144,46 @@ export function MenuScreen() {
             </button>
           </header>
 
-          <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-[minmax(0,1fr)_440px] gap-4 2xl:grid-cols-[minmax(0,1fr)_500px]">
-            <div className="flex h-[76px] min-w-0 items-center gap-3 rounded-3xl bg-white pr-2 pl-5 shadow-soft transition-shadow duration-300 focus-within:shadow-lift focus-within:ring-2 focus-within:ring-leaf-500/40">
-              <Search className="size-5 shrink-0 text-muted" />
-              <input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search dishes…"
-                aria-label="Search dishes"
-                className="h-full min-w-0 flex-1 bg-transparent text-[14.5px] font-semibold outline-none placeholder:text-muted"
-              />
-              {query && (
-                <button type="button" aria-label="Clear search" onClick={() => setQuery("")} className="grid size-8 shrink-0 animate-[pop-in_.3s_backwards] place-items-center rounded-full bg-surface hover:bg-line">
-                  <X className="size-3.5" />
-                </button>
-              )}
-              <div className="flex shrink-0 rounded-full bg-surface p-1">
+          <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1fr)_440px] 2xl:grid-cols-[minmax(0,1fr)_500px]">
+            <div className="flex min-h-[76px] min-w-0 flex-wrap items-center gap-2.5 rounded-3xl bg-white px-4 py-2 shadow-soft transition-shadow duration-300 focus-within:shadow-lift focus-within:ring-2 focus-within:ring-leaf-500/40 xl:flex-nowrap xl:pr-2 xl:pl-5 xl:py-0">
+              <div
+                onClick={() => searchRef.current?.focus()}
+                className="flex min-w-[160px] flex-1 cursor-text items-center gap-3"
+              >
+                <Search className="size-5 shrink-0 text-muted" />
+                <input
+                  ref={searchRef}
+                  type="text"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search dishes…"
+                  aria-label="Search dishes"
+                  autoComplete="off"
+                  spellCheck={false}
+                  className="h-11 w-full min-w-0 flex-1 bg-transparent text-[14.5px] font-semibold text-ink-text outline-none placeholder:text-muted"
+                />
+                {query && (
+                  <button
+                    type="button"
+                    aria-label="Clear search"
+                    onClick={() => {
+                      setQuery("");
+                      searchRef.current?.focus();
+                    }}
+                    className="grid size-8 shrink-0 animate-[pop-in_.3s_backwards] place-items-center rounded-full bg-surface hover:bg-line"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                )}
+              </div>
+              <div className="no-scrollbar flex max-w-full shrink-0 overflow-x-auto rounded-full bg-surface p-1">
                 {FILTERS.map((f) => (
                   <button
                     key={f.id}
                     type="button"
                     aria-pressed={filter === f.id}
                     onClick={() => setFilter(f.id)}
-                    className={`relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold whitespace-nowrap 2xl:px-4 2xl:text-[12.5px] ${filter === f.id ? "text-ink" : "text-ink/55 hover:text-ink"}`}
+                    className={`relative flex h-9 items-center gap-1.5 rounded-full px-2.5 text-[12px] font-bold whitespace-nowrap 2xl:px-4 2xl:text-[12.5px] ${filter === f.id ? "text-ink-text" : "text-ink-text/55 hover:text-ink-text"}`}
                   >
                     {filter === f.id && <motion.span layoutId="menu-filter-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-full bg-white shadow-soft" />}
                     <span className="relative flex items-center gap-1.5">
@@ -220,9 +244,12 @@ export function MenuScreen() {
                 </span>
               </button>
               {shown.length === 0 && (
-                <p className="rise col-span-full -order-1 rounded-3xl bg-white/70 py-6 text-center text-[13px] font-semibold text-muted">
-                  {q ? `No dish matches “${query.trim()}”.` : filter !== "all" ? "Nothing here with this filter." : "No dishes in this category yet."}
-                </p>
+                <div className="rise col-span-full -order-1 rounded-3xl bg-white/70 py-8 text-center">
+                  <b className="block text-[14.5px] font-extrabold text-ink-text">No dishes found</b>
+                  <p className="mt-1 text-[12.5px] font-semibold text-muted">
+                    {q ? "Try searching with a different dish name." : filter !== "all" ? "Nothing here with this filter." : "No dishes in this category yet."}
+                  </p>
+                </div>
               )}
             </div>
 
@@ -309,7 +336,7 @@ function Fact({ icon, label, value, bg, onClick }: { icon: ReactNode; label: str
         {icon}
       </span>
       <span className="min-w-0">
-        <small className="block truncate text-[12px] font-semibold text-ink/60">{label}</small>
+        <small className="block truncate text-[12px] font-semibold text-ink-text/60">{label}</small>
         <b className="text-[22px] leading-tight font-extrabold">
           <CountUp value={value} />
         </b>
@@ -338,7 +365,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
     <div style={{ "--i": 2 } as CSSProperties} className="rise flex shrink-0 items-center gap-2">
       <div className="-m-1.5 flex min-w-0 items-center gap-2 overflow-x-auto p-1.5 [scrollbar-width:none]">
         <button type="button" onClick={() => onPick("all")} className={`${chip} pr-2 pl-4 ${active === "all" ? "bg-ink text-white" : "bg-white hover:bg-leaf-50"}`}>
-          All <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${active === "all" ? "bg-white/15" : "bg-surface text-ink/60"}`}>{all.length}</em>
+          All <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${active === "all" ? "bg-white/15" : "bg-surface text-ink-text/60"}`}>{all.length}</em>
         </button>
         {ids.map((id) => {
           const c = byId.get(id);
@@ -369,7 +396,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
             >
               <button type="button" onClick={() => onPick(id)} className="flex items-center gap-2">
                 {c.name}
-                <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${on ? "bg-white/15" : "bg-surface text-ink/60"}`}>{count(id)}</em>
+                <em className={`rounded-full px-2 py-0.5 text-[11px] font-extrabold not-italic ${on ? "bg-white/15" : "bg-surface text-ink-text/60"}`}>{count(id)}</em>
               </button>
               {on && (
                 <button type="button" aria-label={`Edit the ${c.name} category`} onClick={() => onEdit(id)} className="grid size-7 place-items-center rounded-full bg-white/15 hover:bg-white/25">
@@ -379,7 +406,7 @@ function CategoryChips({ v, all, active, onPick, onAdd, onEdit, onReorder }: {
             </div>
           );
         })}
-        <button type="button" onClick={onAdd} className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
+        <button type="button" onClick={onAdd} data-tour="add-category" className="flex h-[38px] shrink-0 items-center gap-1.5 rounded-full border-[1.5px] border-dashed border-[#c9c9c3] px-3.5 text-[13px] font-bold whitespace-nowrap text-ink-text/65 hover:border-leaf-500 hover:bg-white hover:text-leaf-600">
           <Plus className="size-3.5" /> Category
         </button>
       </div>
@@ -419,12 +446,12 @@ function DishTile({ d, i, active, soldOut, onPick, onSoldOut }: { d: Dish; i: nu
       onClick={onPick}
       onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && e.target === e.currentTarget && onPick()}
       style={{ "--i": i } as CSSProperties}
-      className={`group rise lift flex cursor-pointer flex-col rounded-3xl bg-white p-2 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 ${active ? "ring-[3px] ring-ink" : "hover:ring-2 hover:ring-line"}`}
+      className={`group rise lift flex cursor-pointer flex-col rounded-3xl bg-white p-2 shadow-soft outline-none focus-visible:ring-2 focus-visible:ring-leaf-500 ${active ? "ring-[3px] ring-ink-text" : "hover:ring-2 hover:ring-line"}`}
     >
       <div className={`relative aspect-[3/2] overflow-hidden rounded-[18px] bg-leaf-50 ${soldOut || d.hidden ? "grayscale-[.85]" : ""}`}>
-        <Image src={d.image} alt="" fill sizes="(min-width: 1536px) 240px, 220px" className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]" />
+        <Image src={d.image} alt="" fill sizes="(min-width: 1536px) 240px, 220px" unoptimized={d.image.startsWith("/api/")} className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.07]" />
         {d.bestseller && <span className="absolute top-2 left-2 rounded-full bg-white px-2 py-0.5 text-[10.5px] font-extrabold text-[#a56d0a]">★ Bestseller</span>}
-        <span className="absolute top-2 right-2 grid size-[30px] place-items-center rounded-full bg-white text-ink/75 opacity-80 transition duration-300 group-hover:scale-110 group-hover:bg-ink group-hover:text-white group-hover:opacity-100">
+        <span className="absolute top-2 right-2 grid size-[30px] place-items-center rounded-full bg-white text-ink-text/75 opacity-80 transition duration-300 group-hover:scale-110 group-hover:bg-ink group-hover:text-white group-hover:opacity-100">
           <Pencil className="size-3.5" />
         </span>
         {d.hidden ? (
@@ -443,11 +470,11 @@ function DishTile({ d, i, active, soldOut, onPick, onSoldOut }: { d: Dish; i: nu
         <small className="mt-0.5 truncate text-[11.5px] font-semibold text-muted">{d.note || "—"}</small>
         <div className="mt-2 flex items-center gap-2">
           <span className="text-[17px] font-extrabold">₹{d.price}</span>
-          <span className="ml-auto flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink/60">
+          <span className="ml-auto flex items-center gap-1 rounded-full bg-surface px-2.5 py-1 text-[11.5px] font-bold text-ink-text/60">
             <Clock className="size-3" /> {d.prep} min
           </span>
         </div>
-        <div className="mt-2.5 flex items-center border-t border-line pt-2 text-[12px] font-bold text-ink/70">
+        <div className="mt-2.5 flex items-center border-t border-line pt-2 text-[12px] font-bold text-ink-text/70">
           Sold out today
           <Switch
             on={soldOut}
@@ -566,7 +593,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
 
       <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-2">
         <div className="relative mt-3 aspect-[16/6] overflow-hidden rounded-[20px] bg-leaf-50">
-          <Image src={d.image} alt={d.name ? `Photo of ${d.name}` : "Dish photo"} fill sizes="380px" className="object-cover" />
+          <Image src={d.image} alt={d.name ? `Photo of ${d.name}` : "Dish photo"} fill sizes="380px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
           {uploading && (
             <span className="absolute inset-0 grid place-items-center bg-white/60">
               <Loader2 className="size-6 animate-spin" />
@@ -606,7 +633,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                     void applyLink();
                   }
                 }}
-                placeholder="Paste a picture link (Google Drive, website…)"
+                placeholder="Paste any image link, webpage link, or Google Drive link"
                 aria-label="Picture link"
                 className="h-9 min-w-0 flex-1 rounded-xl bg-white px-3 text-[12.5px] font-semibold outline-none focus:ring-2 focus:ring-leaf-500"
               />
@@ -619,7 +646,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                 Use picture
               </button>
             </div>
-            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-muted">Google Drive: set sharing to “Anyone with the link”, then paste the share link. A copy is saved, so the menu keeps working even if the link changes.</p>
+            <p className="mt-1.5 text-[11px] font-semibold leading-snug text-muted">Paste any public image link, webpage URL, base64 image link, or Google Drive share link. A copy is saved so the menu always keeps working.</p>
           </div>
         )}
 
@@ -668,7 +695,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                   type="button"
                   aria-pressed={d.isVeg === veg}
                   onClick={() => set("isVeg", veg)}
-                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-bold ${d.isVeg === veg ? "bg-white text-ink shadow-soft" : "text-ink/55"}`}
+                  className={`flex flex-1 items-center justify-center gap-1.5 rounded-[10px] text-[12.5px] font-bold ${d.isVeg === veg ? "bg-white text-ink-text shadow-soft" : "text-ink-text/55"}`}
                 >
                   <VegMark veg={veg} /> {veg ? "Veg" : "Non-veg"}
                 </button>
@@ -697,7 +724,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
                 type="button"
                 aria-pressed={d.spice === i}
                 onClick={() => set("spice", i)}
-                className={`flex-1 rounded-[10px] text-[12.5px] font-bold ${d.spice === i ? "bg-white text-ink shadow-soft" : "text-ink/55"}`}
+                className={`flex-1 rounded-[10px] text-[12.5px] font-bold ${d.spice === i ? "bg-white text-ink-text shadow-soft" : "text-ink-text/55"}`}
               >
                 {s}
               </button>
@@ -717,8 +744,8 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
       <div className="border-t border-line px-5 pt-3 pb-4">
         {confirmDelete && dish ? (
           <div className="flex items-center gap-2">
-            <span className="min-w-0 flex-1 text-[12.5px] leading-snug font-semibold text-ink/75">
-              Delete <b className="font-extrabold text-ink">{dish.name}</b>? Guests won&apos;t see it; old bills keep it.
+            <span className="min-w-0 flex-1 text-[12.5px] leading-snug font-semibold text-ink-text/75">
+              Delete <b className="font-extrabold text-ink-text">{dish.name}</b>? Guests won&apos;t see it; old bills keep it.
             </span>
             <button type="button" onClick={() => setConfirmDelete(false)} className="h-10 rounded-full bg-surface px-4 text-[13px] font-bold">
               Cancel
@@ -740,7 +767,7 @@ function Editor({ v, dish, initial, post, onSaved, onCancelNew, onPhotoError }: 
         ) : (
           <div className="flex items-center gap-2.5">
             {isNew ? (
-              <button type="button" onClick={onCancelNew} className="h-[46px] rounded-full px-4 text-[13.5px] font-bold text-ink/70 hover:bg-surface">
+              <button type="button" onClick={onCancelNew} className="h-[46px] rounded-full px-4 text-[13.5px] font-bold text-ink-text/70 hover:bg-surface">
                 Cancel
               </button>
             ) : (
@@ -777,7 +804,7 @@ function DialogShell({ children, onClose }: { children: ReactNode; onClose: () =
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 z-40 grid place-items-center bg-ink/40 p-6 backdrop-blur-[2px]"
+      className="fixed inset-0 z-40 grid place-items-center bg-scrim/40 p-6 backdrop-blur-[2px]"
       onMouseDown={(e) => e.target === e.currentTarget && onClose()}
     >
       <motion.div initial={{ scale: 0.96, y: 8 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.96, y: 8 }} role="dialog" aria-modal="true" className="w-[440px] max-w-full rounded-3xl bg-white p-6 shadow-lift">
@@ -831,7 +858,7 @@ function CategoryDialog({ v, cat, onSave, onDelete, onCancel }: {
                 type="button"
                 aria-pressed={station === s.id}
                 onClick={() => setStation(s.id)}
-                className={`h-10 rounded-xl text-[12.5px] font-bold ${station === s.id ? "bg-ink text-white" : "bg-surface text-ink/70 hover:bg-line"}`}
+                className={`h-10 rounded-xl text-[12.5px] font-bold ${station === s.id ? "bg-ink text-white" : "bg-surface text-ink-text/70 hover:bg-line"}`}
               >
                 {s.name}
               </button>

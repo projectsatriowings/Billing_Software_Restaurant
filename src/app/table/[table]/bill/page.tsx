@@ -5,7 +5,7 @@ import { BillScreen } from "@/components/bill/BillScreen";
 import { getMascotClips } from "@/lib/mascot-clips";
 
 export const metadata: Metadata = {
-  title: "Bill · ABC Restaurant",
+  title: "Bill · Atriowings",
 };
 
 export default function BillPage({ params }: PageProps<"/table/[table]/bill">) {

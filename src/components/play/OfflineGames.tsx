@@ -67,7 +67,7 @@ export function SoloGames() {
               type="button"
               onClick={() => setPicked(g.id)}
               aria-pressed={picked === g.id}
-              className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${picked === g.id ? "border-ink bg-white shadow-soft" : "border-transparent bg-surface"}`}
+              className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${picked === g.id ? "border-ink-text bg-white shadow-soft" : "border-transparent bg-surface"}`}
             >
               <div className="grid aspect-square w-full place-items-center rounded-2xl bg-white text-[28px]">{g.emoji}</div>
               <p className="mt-2 truncate text-[13px] font-extrabold">{g.name}</p>
@@ -222,9 +222,9 @@ function MemoryGameCard() {
   return (
     <section className="rounded-[28px] bg-surface p-4">
       <div className="mb-3 flex items-center justify-between text-[13px] font-bold">
-        <span>Moves: <b className="text-ink">{moves}</b></span>
+        <span>Moves: <b className="text-ink-text">{moves}</b></span>
         <span>Pairs: <b className="text-leaf-600">{matched.size / 2} / 8</b></span>
-        <span>Best: <b className="text-ink">{best ?? "–"}</b></span>
+        <span>Best: <b className="text-ink-text">{best ?? "–"}</b></span>
       </div>
 
       <div className="mx-auto grid max-w-[320px] grid-cols-4 gap-2.5">
@@ -278,7 +278,7 @@ export function PassAndPlayGames({ GamePreview }: { GamePreview: React.Component
               type="button"
               onClick={() => setKind(k)}
               aria-pressed={kind === k}
-              className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${kind === k ? "border-ink bg-white shadow-soft" : "border-transparent bg-surface"}`}
+              className={`rounded-[22px] border-2 p-2.5 text-left transition-colors ${kind === k ? "border-ink-text bg-white shadow-soft" : "border-transparent bg-surface"}`}
             >
               <GamePreview kind={k} />
               <p className="mt-2 truncate text-[13px] font-extrabold">{GAMES[k].name}</p>
@@ -474,7 +474,7 @@ function DotsAndBoxesCard() {
                       aria-label={`Horizontal line ${r}-${c}`}
                       className="grid h-6 flex-1 place-items-center"
                     >
-                      <span className={`h-2 w-full rounded-full transition-colors ${owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : "bg-surface hover:bg-ink/20"}`} />
+                      <span className={`h-2 w-full rounded-full transition-colors ${owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : "bg-surface hover:bg-scrim/20"}`} />
                     </button>
                   );
                 }
@@ -490,7 +490,7 @@ function DotsAndBoxesCard() {
                       aria-label={`Vertical line ${r}-${c}`}
                       className="grid h-14 w-3.5 shrink-0 place-items-center"
                     >
-                      <span className={`h-full w-2 rounded-full transition-colors ${owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : "bg-surface hover:bg-ink/20"}`} />
+                      <span className={`h-full w-2 rounded-full transition-colors ${owner === 1 ? "bg-spice" : owner === 2 ? "bg-leaf-500" : "bg-surface hover:bg-scrim/20"}`} />
                     </button>
                   );
                 }

@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChefHat, Check, Loader2, Plus, Rows3, Trash2 } from "lucide-react";
 import { useLive } from "@/lib/use-live";
 import type { MenuAdminView } from "@/server/menu";
-import { PageSkeleton, useCounterSignOut } from "./CounterShell";
+import { Skeleton, useCounterSignOut } from "./CounterShell";
+import { KitchenLoginCard, useKitchenLogin } from "./KitchenLoginCard";
 
 /**
  * Counter → Kitchen setup. Every shop is different: some cook everything in one kitchen, some have a
@@ -16,10 +17,21 @@ export function KitchenSetupScreen() {
   const onSignedOut = useCounterSignOut();
   const live = useLive<MenuAdminView>("/api/counter/menu", 5000);
   const v = live.data;
+  const kitchenLogin = useKitchenLogin();
   const livePost = live.post;
   const [toast, setToast] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [confirmOne, setConfirmOne] = useState(false);
+  const [canSeparate, setCanSeparate] = useState(true);
+
+  useEffect(() => {
+    fetch("/api/counter/subscription")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.limits?.features) setCanSeparate(Boolean(d.limits.features.separateKitchen));
+      })
+      .catch(() => {});
+  }, []);
   const [name, setName] = useState("");
   const [cook, setCook] = useState(true);
 
@@ -50,7 +62,8 @@ export function KitchenSetupScreen() {
     [livePost],
   );
 
-  if (!v) return <PageSkeleton error={live.error} cards={2} tiles={4} />;
+  // wait for both, so the page (with its Kitchen login card) draws in one go
+  if (!v || !kitchenLogin) return <KitchenSetupSkeleton error={live.error} />;
 
   const one = v.stations.length <= 1;
   const add = async () => {
@@ -70,8 +83,11 @@ export function KitchenSetupScreen() {
           <p className="mt-1 text-[13.5px] font-medium text-muted">How orders reach your kitchen. Changes show on the kitchen screen straight away.</p>
         </header>
 
+        {/* the kitchen screen's own sign-in (Shop ID + Kitchen PIN) */}
+        <KitchenLoginCard initial={kitchenLogin} onToast={setToast} />
+
         {/* one kitchen, or separate sections */}
-        <section style={{ "--i": 1 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <section data-tour="kitchen-mode" style={{ "--i": 2 } as CSSProperties} className="rise grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
           <ModeCard
             on={one}
             icon={<ChefHat className="size-6" />}
@@ -82,7 +98,7 @@ export function KitchenSetupScreen() {
             {confirmOne && !one && (
               <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-[#fdf5e1] p-3 text-[12.5px] font-bold text-[#7a5600]">
                 <span className="min-w-0 flex-1">All {v.stations.length} sections become one kitchen, and every category goes to it.</span>
-                <button type="button" onClick={() => setConfirmOne(false)} className="h-9 rounded-full bg-white px-4 text-ink hover:bg-surface">
+                <button type="button" onClick={() => setConfirmOne(false)} className="h-9 rounded-full bg-white px-4 text-ink-text hover:bg-surface">
                   Keep sections
                 </button>
                 <button
@@ -101,16 +117,24 @@ export function KitchenSetupScreen() {
           <ModeCard
             on={!one}
             icon={<Rows3 className="size-6" />}
-            title="Separate sections"
-            text="A chaat counter, a dessert counter, a juice bar … each with its own name, tab and tickets. Each marks ready only its own dishes."
+            title={canSeparate ? "Separate sections" : "Separate sections (Premium)"}
+            text={
+              canSeparate
+                ? "A chaat counter, a dessert counter, a juice bar … each with its own name, tab and tickets. Each marks ready only its own dishes."
+                : "Upgrade to Premium to split your kitchen into separate sections (chaat, dessert, juice bar, etc.)."
+            }
             onPick={() => {
+              if (!canSeparate) {
+                window.location.href = "/counter/subscription";
+                return;
+              }
               setConfirmOne(false);
               if (one) document.getElementById("new-section")?.focus();
             }}
           />
         </section>
 
-        <section style={{ "--i": 2 } as CSSProperties} className={`rise grid min-h-0 grid-cols-1 gap-4 ${one ? "" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
+        <section style={{ "--i": 3 } as CSSProperties} className={`rise grid min-h-0 grid-cols-1 gap-4 ${one ? "" : "xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]"}`}>
           {/* the sections */}
           <div className="rounded-3xl bg-white p-5 shadow-soft">
             <h2 className="text-[17px] font-extrabold">{one ? "Your kitchen" : `Sections · ${v.stations.length}`}</h2>
@@ -214,7 +238,7 @@ export function KitchenSetupScreen() {
                             disabled={busy || on}
                             aria-pressed={on}
                             onClick={() => void post({ action: "edit-category", id: c.id, name: c.name, station: s.id }, `${c.name} → ${s.name}`)}
-                            className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold ${on ? "bg-ink text-white" : "bg-white text-ink/70 hover:bg-line"}`}
+                            className={`flex h-8 items-center gap-1 rounded-full px-3 text-[12px] font-bold ${on ? "bg-ink text-white" : "bg-white text-ink-text/70 hover:bg-line"}`}
                           >
                             {on && <Check className="size-3.5" />} {s.name}
                           </button>
@@ -251,7 +275,7 @@ function ModeCard({ on, icon, title, text, onPick, children }: { on: boolean; ic
   return (
     <div className={`rounded-3xl border-2 bg-white p-5 shadow-soft transition-colors ${on ? "border-leaf-500" : "border-transparent"}`}>
       <button type="button" aria-pressed={on} onClick={onPick} className="flex w-full items-start gap-3.5 text-left">
-        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${on ? "bg-leaf-500 text-white" : "bg-surface text-ink/70"}`}>{icon}</span>
+        <span className={`grid size-12 shrink-0 place-items-center rounded-2xl ${on ? "bg-leaf-500 text-white" : "bg-surface text-ink-text/70"}`}>{icon}</span>
         <span className="min-w-0 flex-1">
           <b className="flex items-center gap-2 text-[17px] font-extrabold">
             {title}
@@ -259,7 +283,7 @@ function ModeCard({ on, icon, title, text, onPick, children }: { on: boolean; ic
           </b>
           <span className="mt-0.5 block text-[13px] font-semibold text-muted">{text}</span>
         </span>
-        <span className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-leaf-500 bg-leaf-500 text-white" : "border-ink/20"}`}>
+        <span className={`mt-1 grid size-6 shrink-0 place-items-center rounded-full border-2 ${on ? "border-leaf-500 bg-leaf-500 text-white" : "border-ink-text/20"}`}>
           {on && <Check className="size-3.5" strokeWidth={3} />}
         </span>
       </button>
@@ -281,5 +305,31 @@ function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (on:
     >
       <span className={`absolute top-0.5 size-[18px] rounded-full bg-white shadow transition-all ${on ? "left-4" : "left-0.5"}`} />
     </button>
+  );
+}
+
+/**
+ * Loading state in the same shape as the page (header, Kitchen login card, the two mode cards,
+ * the sections), so the real page takes its place without everything jumping around.
+ */
+function KitchenSetupSkeleton({ error }: { error?: string | null }) {
+  return (
+    <main aria-busy="true" className="flex min-w-0 flex-1 flex-col gap-5 overflow-y-auto py-6 pr-6 pl-9">
+      <div className="shrink-0 space-y-2.5">
+        <Skeleton className="h-7 w-56 rounded-xl" />
+        <Skeleton className="h-4 w-[26rem] max-w-full rounded-lg" />
+      </div>
+      <Skeleton className="h-[288px] shrink-0" />
+      <div className="grid shrink-0 grid-cols-1 gap-4 lg:grid-cols-2">
+        <Skeleton className="h-[111px]" />
+        <Skeleton className="h-[111px]" />
+      </div>
+      <Skeleton className="min-h-[220px] flex-1" />
+      {error && (
+        <p role="alert" className="fixed bottom-6 left-1/2 -translate-x-1/2 rounded-full bg-ink px-5 py-3 text-[13.5px] font-bold text-white shadow-nav">
+          {error} — trying again…
+        </p>
+      )}
+    </main>
   );
 }

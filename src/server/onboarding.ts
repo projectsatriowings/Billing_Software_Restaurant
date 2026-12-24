@@ -6,9 +6,10 @@ import { checkPasswordRules, EMAIL_RE, hashPassword } from "./auth";
 import { ensureSchemaAndSeed, state, withStore } from "./db";
 import { ensureMasterReady, masterQuery, registerTenant, type TenantRecord } from "./master";
 import { savePayments } from "./shop";
-import { newTableConfig } from "./store";
 
-export const PLACE_TYPES = ["Restaurant", "Cafe", "Bakery & sweets", "Fast food / Quick service", "Bar & lounge", "Cloud kitchen", "Food court stall", "Other"] as const;
+import { PLACE_TYPES } from "@/lib/place-types";
+
+export { PLACE_TYPES };
 
 export interface RegistrationInput {
   shop: {
@@ -53,7 +54,6 @@ export function checkRegistration(input: RegistrationInput) {
   const name = str(s.name, 60);
   const slug = str(s.slug, 40).toLowerCase();
   const phone = str(s.phone, 20);
-  const tables = Math.round(Number(s.tables));
   const address = str(s.address, 120);
   const city = str(s.city, 40);
   const pinCode = str(s.pinCode, 6);
@@ -68,7 +68,6 @@ export function checkRegistration(input: RegistrationInput) {
   if (name.length < 2) throw new Error("Enter your shop name");
   if (!SLUG_RE.test(slug) || RESERVED.has(slug)) throw new Error("Choose a web address with small letters, numbers and dashes");
   if (!/^[+\d][\d\s-]{6,18}$/.test(phone)) throw new Error("Enter the shop phone number");
-  if (!Number.isInteger(tables) || tables < 1 || tables > 100) throw new Error("Number of tables should be 1–100");
   if (address.length < 3) throw new Error("Enter the shop address");
   if (city.length < 2) throw new Error("Enter the city");
   if (!/^\d{6}$/.test(pinCode)) throw new Error("PIN code should be 6 digits");
@@ -86,7 +85,7 @@ export function checkRegistration(input: RegistrationInput) {
   checkPasswordRules(password);
 
   return {
-    shop: { name, slug, tagline: str(s.tagline, 80), phone, tables, placeType, logo, address, city, pinCode, gstin, fssai, billPrefix, serviceChargePct: sc, upiId },
+    shop: { name, slug, tagline: str(s.tagline, 80), phone, placeType, logo, address, city, pinCode, gstin, fssai, billPrefix, serviceChargePct: sc, upiId },
     account: { ownerName, email, password },
   };
 }
@@ -124,12 +123,14 @@ export async function registerRestaurant(input: RegistrationInput): Promise<Tena
         serviceChargePct: shop.serviceChargePct,
         ...(shop.logo ? { logo: shop.logo } : {}),
       };
-      // the starter tables become the number they asked for (4 seats each; they can change it later)
-      s.tableConfig = s.tableConfig.filter((c) => c.table <= shop.tables);
-      for (let n = 1; n <= shop.tables; n++) if (!s.tableConfig.some((c) => c.table === n)) s.tableConfig.push(newTableConfig(n, 4));
+      // one kitchen to start: the shop can split it into sections later in Counter → Kitchen setup
+      // (the built-in chaat sections only suit the demo store's menu)
+      s.settings.stations = [{ id: "kitchen", name: "Kitchen", cook: true }];
+      for (const c of s.menu) c.station = "kitchen";
+      // no tables yet: the restaurant adds its own in Counter → Tables & QR (the first-time guide shows how)
       if (shop.upiId) {
         try {
-          savePayments({ upiId: shop.upiId, payeeName: shop.name });
+          savePayments({ upiId: shop.upiId, payeeName: shop.name, methods: { upi: true, card: true, cash: true } });
         } catch {
           /* a UPI ID the payments screen doesn't accept: they can add it there later */
         }

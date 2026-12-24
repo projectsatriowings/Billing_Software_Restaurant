@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, ArrowRight, CalendarClock, ChevronRight, ExternalLink, IndianRupee, Mail, ShoppingBag, Sparkles, Store } from "lucide-react";
-import { monthlyValue, PLAN_LIST, PLANS, type PlanId } from "@/lib/plans";
+import { AlertTriangle, ArrowRight, CalendarClock, ChevronRight, ExternalLink, IndianRupee, Mail, Receipt, Sparkles, Store } from "lucide-react";
+import { monthlyValue, planById, planLimits, PLAN_LIST, type PlanId } from "@/lib/plans";
 import {
   ago,
   amountDue,
@@ -18,7 +18,6 @@ import {
   Pill,
   PILL,
   Segmented,
-  Spark,
   type ConsoleApi,
 } from "./kit";
 
@@ -68,7 +67,6 @@ export function useStats(api: ConsoleApi) {
 
 export function OverviewView({ api }: { api: ConsoleApi }) {
   const s = useStats(api);
-  const live = api.usage !== null;
   return (
     <>
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-[1.25fr_1fr_1fr_1fr_1fr]">
@@ -95,11 +93,11 @@ export function OverviewView({ api }: { api: ConsoleApi }) {
           onClick={() => api.go("renewals")}
         />
         <Kpi
-          icon={<ShoppingBag className="size-[18px]" />}
-          label="Orders today · all shops"
-          value={live ? s.ordersToday.toLocaleString("en-IN") : "…"}
-          sub={live ? <>{inr(s.salesToday)} paid at the tables</> : "Reading each restaurant…"}
-          onClick={() => api.go("databases")}
+          icon={<Receipt className="size-[18px]" />}
+          label="Collected this month"
+          value={inr(s.collectedThisMonth)}
+          sub={<>{s.yearlyShare}% on yearly · {api.data.payments.length} invoices total</>}
+          onClick={() => api.go("payments")}
         />
       </div>
 
@@ -283,7 +281,7 @@ export function RenewalsCard({ api }: { api: ConsoleApi }) {
               <span className="min-w-0 flex-1">
                 <b className="block truncate text-[12.5px] font-extrabold">{t.name}</b>
                 <small className="text-[11px] font-semibold text-muted">
-                  {PLANS[t.plan].name} · {inr(amountDue(t))}
+                  {planById(t.plan, api.data.plans).name} · {inr(amountDue(t))}
                 </small>
               </span>
               <Pill cls={d.cls}>{d.label}</Pill>
@@ -338,13 +336,15 @@ function RestaurantsCard({ api }: { api: ConsoleApi }) {
                 <th className="px-2.5 pb-2">Plan</th>
                 <th className="px-2.5 pb-2">Status</th>
                 <th className="px-2.5 pb-2">Next bill</th>
-                <th className="px-2.5 pb-2">Orders · 7 days</th>
-                <th className="px-2.5 pb-2">Last order</th>
+                <th className="px-2.5 pb-2">Tables created</th>
+                <th className="px-2.5 pb-2">Total paid</th>
                 <th className="px-2.5 pb-2" />
               </tr>
             </thead>
             <tbody>
-              {rows.slice(0, 8).map(({ t, d, u }) => (
+              {rows.slice(0, 8).map(({ t, d, u }) => {
+                const maxTables = planLimits(t.plan).maxTables;
+                return (
                 <tr key={t.id} className="border-b border-dashed border-line text-[12.5px] font-semibold last:border-0 hover:bg-surface/60">
                   <td className="px-2.5 py-2">
                     <button type="button" onClick={() => api.openClient(t.id)} className="flex items-center gap-2.5 text-left">
@@ -357,7 +357,7 @@ function RestaurantsCard({ api }: { api: ConsoleApi }) {
                   </td>
                   <td className="px-2.5 py-2">
                     <Pill cls={t.plan === "pro" ? PILL.black : t.plan === "growth" ? PILL.green : PILL.grey}>
-                      {PLANS[t.plan].name} · {t.billingCycle === "yearly" ? "yr" : "mo"}
+                      {planById(t.plan, api.data.plans).name} · {t.billingCycle === "yearly" ? "yr" : "mo"}
                     </Pill>
                   </td>
                   <td className="px-2.5 py-2">
@@ -369,9 +369,8 @@ function RestaurantsCard({ api }: { api: ConsoleApi }) {
                   <td className="px-2.5 py-2">
                     {u ? (
                       u.ok ? (
-                        <span className="flex items-center gap-2">
-                          <Spark data={u.orders7d} />
-                          <b className="text-[12.5px] font-extrabold">{u.orders7d.reduce((a, b) => a + b, 0)}</b>
+                        <span className="font-extrabold">
+                          {u.tables} {maxTables ? <span className="font-semibold text-muted">/ {maxTables}</span> : <span className="font-semibold text-muted">· unlimited</span>}
                         </span>
                       ) : (
                         <span className="text-[11.5px] font-bold text-muted" title={u.error}>
@@ -382,7 +381,10 @@ function RestaurantsCard({ api }: { api: ConsoleApi }) {
                       <span className="text-muted">…</span>
                     )}
                   </td>
-                  <td className="px-2.5 py-2 text-muted">{u?.lastOrderAt ? ago(u.lastOrderAt, api.now) : u ? "No orders yet" : "…"}</td>
+                  <td className="px-2.5 py-2 font-extrabold">
+                    {inr(t.totalPaid)}
+                    {t.autopay && <span className="ml-1.5 rounded-full bg-leaf-100 px-2 py-0.5 text-[10px] font-extrabold text-leaf-600">Autopay</span>}
+                  </td>
                   <td className="px-2.5 py-2">
                     <div className="flex justify-end gap-1.5">
                       <a href={`/r/${t.slug}/counter`} target="_blank" rel="noreferrer" title="Open counter" className="grid size-[30px] place-items-center rounded-[10px] bg-surface hover:bg-leaf-50">
@@ -394,7 +396,8 @@ function RestaurantsCard({ api }: { api: ConsoleApi }) {
                     </div>
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
           {rows.length > 8 && (

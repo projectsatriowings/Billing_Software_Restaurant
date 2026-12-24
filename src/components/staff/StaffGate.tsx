@@ -1,20 +1,36 @@
 "use client";
 
 import { useCallback, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { motion, useAnimationControls } from "motion/react";
 import { Loader2 } from "lucide-react";
 import { fetchStaff, type StaffInfo } from "@/components/onboard/kit";
 import { LoginScreen } from "@/components/onboard/LoginScreen";
 import { PlansScreen, TrialPill } from "@/components/onboard/PlansScreen";
+import { applyThemeColor } from "@/lib/theme-color";
+import { SHOP_UPDATED, ShopLoading, ShopProvider, applyFavicon, pageLabelOf, rememberShopMark, type ShopMarkInfo } from "@/components/ShopLogo";
 
 /**
  * Shows `children(onSignedOut)` once this device is signed in, otherwise the sign-in screen.
  * Registered restaurants sign in with email + password (and see the plans screen once the free
  * trial ends); the demo store keeps the staff PIN pad. Used by the kitchen and the counter screens.
  */
-export function StaffGate({ title, icon, children }: { title: string; icon: ReactNode; children: (onSignedOut: () => void) => ReactNode }) {
+export function StaffGate({
+  area = "counter",
+  title,
+  icon,
+  children,
+}: {
+  /** which screen this guards: restaurants with a password login sign in to each one separately */
+  area?: "counter" | "kitchen";
+  title: string;
+  icon: ReactNode;
+  children: (onSignedOut: () => void) => ReactNode;
+}) {
+  const pathname = usePathname();
   const [info, setInfo] = useState<StaffInfo | null>(null);
   const [plans, setPlans] = useState(false);
+  const [liveEdit, setLiveEdit] = useState<{ slug: string | null; name?: string; logo?: string | null } | null>(null);
 
   const load = useCallback(
     () =>
@@ -37,56 +53,88 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
     };
   }, [load]);
 
-  const signedOut = useCallback(() => setInfo((i) => (i ? { ...i, staff: false } : i)), []);
+  const signedOut = useCallback(
+    () => setInfo((i) => (i ? (area === "kitchen" && i.mode === "password" ? { ...i, kitchen: false } : { ...i, staff: false, kitchen: false }) : i)),
+    [area],
+  );
   const signOut = useCallback(() => {
-    void fetch("/api/staff", { method: "DELETE" }).finally(() => {
+    rememberShopMark(null);
+    void fetch(area === "kitchen" ? "/api/staff?area=kitchen" : "/api/staff", { method: "DELETE" }).finally(() => {
       setPlans(false);
+      setLiveEdit(null);
       signedOut();
     });
-  }, [signedOut]);
+  }, [area, signedOut]);
 
-  const staff = info?.staff ?? null;
+  // the owner's login opens the counter; the Kitchen PIN opens the kitchen (one staff PIN opens both)
+  const staff = info === null ? null : area === "kitchen" && info.mode === "password" ? Boolean(info.kitchen) : info.staff;
+
+  useEffect(() => {
+    const onShopUpdated = (e: Event) => {
+      const m = (e as CustomEvent<Partial<ShopMarkInfo> | null>).detail;
+      if (!m) {
+        setLiveEdit(null);
+        return;
+      }
+      setLiveEdit((prev) => ({
+        slug: m.slug ?? prev?.slug ?? info?.tenant?.slug ?? null,
+        name: m.name ?? prev?.name,
+        logo: m.logo !== undefined ? m.logo : prev?.logo,
+      }));
+    };
+    window.addEventListener(SHOP_UPDATED, onShopUpdated);
+    return () => window.removeEventListener(SHOP_UPDATED, onShopUpdated);
+  }, [info?.tenant?.slug]);
+
+  const tenant = info?.tenant ?? null;
+  const activeName = (liveEdit && liveEdit.slug === (tenant?.slug ?? null) ? liveEdit.name : undefined) ?? tenant?.name ?? "";
+  const activeLogo = (liveEdit && liveEdit.slug === (tenant?.slug ?? null) && liveEdit.logo !== undefined ? liveEdit.logo : undefined) ?? tenant?.logo ?? null;
+
+  useEffect(() => {
+    // every restaurant uses its own colour; the demo store (no tenant) uses the default green —
+    // so a tab that switches between restaurants never keeps the previous one's colour
+    if (!info) return;
+    applyThemeColor(info.tenant?.themeColor ?? null, info.tenant?.darkColor ?? null);
+    applyFavicon(staff ? activeLogo : null);
+    if (tenant) {
+      rememberShopMark({ slug: tenant.slug, name: activeName || tenant.name, logo: activeLogo });
+    }
+  }, [info, tenant, activeName, activeLogo, staff]);
+
+  useEffect(() => {
+    if (!info) return;
+    const label = pageLabelOf(pathname);
+    document.title = activeName ? `${activeName} | ${label}` : `${label} | Atriowings`;
+  }, [info, pathname, activeName]);
 
   if (staff === null) {
     return (
-      <div role="status" aria-label="Loading" className="grid h-dvh place-items-center bg-backdrop">
-        <motion.div initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.4 }} className="flex flex-col items-center gap-4">
-          <span className="relative grid size-20 place-items-center rounded-full bg-white text-leaf-600 shadow-lift">
-            <span aria-hidden="true" className="absolute inset-0 animate-spin rounded-full border-[3px] border-leaf-100 border-t-leaf-500" />
-            <svg className="size-9 animate-[pop-in_.6s_backwards]" viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" aria-hidden="true">
-              <path d="M6 34h36" />
-              <path d="M10 34a14 14 0 0 1 28 0" />
-              <path d="M24 14v-4M21 10h6" />
-            </svg>
-          </span>
-          <span className="flex gap-1.5" aria-hidden="true">
-            {[0, 1, 2].map((i) => (
-              <i key={i} className="size-2 animate-bounce rounded-full bg-leaf-500" style={{ animationDelay: `${i * 0.15}s` }} />
-            ))}
-          </span>
-        </motion.div>
-      </div>
+      <ShopLoading />
     );
   }
-  const tenant = info!.tenant;
+  const shopCtx = { slug: tenant?.slug ?? null, name: activeName, logo: activeLogo, loaded: info !== null };
   if (info!.mode === "password") {
     if (!staff)
       return (
         <LoginScreen
           inGate
+          area={area}
           tenant={tenant}
-          notice={info!.error ?? null}
-          onSignedIn={({ slug }) => {
-            // signed in to a different restaurant than this page: open that one
+          notice={
+            info!.error ??
+            (area === "kitchen" && tenant && !tenant.kitchenPinSet ? "No Kitchen PIN yet — the owner makes one on the counter: Kitchen setup → Kitchen login." : null)
+          }
+          onSignedIn={({ slug, view }) => {
+            // signed in to the other screen, or to a different restaurant than this page: open that one
             // (a full page load, so the new restaurant's cookie and data are picked up)
-            if (tenant && slug !== tenant.slug) window.location.replace(`/r/${slug}${window.location.pathname.replace(/^\/r\/[^/]+/, "")}`);
+            if (view !== area || (tenant && slug !== tenant.slug)) window.location.replace(`/r/${slug}/${view}`);
             else void load();
           }}
         />
       );
     if (tenant?.locked) return <PlansScreen tenant={tenant} onPaid={() => void load()} onSignOut={signOut} />;
     return (
-      <>
+      <ShopProvider value={shopCtx}>
         {children(signedOut)}
         {tenant && <TrialPill tenant={tenant} onChoose={() => setPlans(true)} />}
         {tenant && plans && (
@@ -100,10 +148,10 @@ export function StaffGate({ title, icon, children }: { title: string; icon: Reac
             onSignOut={signOut}
           />
         )}
-      </>
+      </ShopProvider>
     );
   }
-  return staff ? children(signedOut) : <PinScreen title={title} icon={icon} onDone={() => void load()} />;
+  return staff ? <ShopProvider value={shopCtx}>{children(signedOut)}</ShopProvider> : <PinScreen title={title} icon={icon} onDone={() => void load()} />;
 }
 
 const key = "rise h-14 rounded-2xl bg-surface text-[20px] font-extrabold hover:-translate-y-0.5 hover:bg-leaf-50 hover:shadow-soft";

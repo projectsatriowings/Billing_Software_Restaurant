@@ -24,9 +24,10 @@ import {
   X,
 } from "lucide-react";
 import type { AdminOverview, AdminUsageView } from "@/lib/admin-types";
+import { applyFavicon } from "@/components/ShopLogo";
 import { PLANS } from "@/lib/plans";
-import { AddClientModal, RecordPaymentModal } from "./Dialogs";
-import { ClientDrawer, ClientsView } from "./ClientsView";
+import { AddClientModal, RecordPaymentModal, RemindPaymentModal } from "./Dialogs";
+import { ClientDetailView, ClientsView } from "./ClientsView";
 import { PaymentsView, PlansView, RenewalsView, SubscriptionsView } from "./MoneyViews";
 import { OverviewView } from "./OverviewView";
 import { ActivityView, DatabasesView, SettingsView } from "./SystemViews";
@@ -65,7 +66,12 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
   const [toast, setToast] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<string | null | undefined>(undefined);
+  const [remindFor, setRemindFor] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+
+  useEffect(() => {
+    applyFavicon(null);
+  }, []);
   const [bellOpen, setBellOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const [now, setNow] = useState(overview.now);
@@ -169,8 +175,10 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
     },
     openClient: (id) => setClientId(id),
     openPayment: (tenantId) => setPayFor(tenantId ?? null),
+    openRemind: (tenantId) => setRemindFor(tenantId),
     openAdd: () => setAddOpen(true),
     refreshUsage: () => void loadUsage(true),
+    reload: onReload,
     patchClient: async (id, patch, msg) => {
       const r = await send("/api/admin/tenants", "PATCH", { id, ...patch });
       if (r.ok) setToast(msg);
@@ -206,7 +214,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           `/r/${t.slug}`,
           t.ownerName,
           t.ownerEmail,
-          PLANS[t.plan].name,
+          PLANS[t.plan]?.name ?? t.plan,
           t.billingCycle,
           t.status,
           fmtDate(t.planExpiresAt),
@@ -239,7 +247,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
         </div>
       </div>
 
-      <nav className="relative z-[1] flex-1 overflow-y-auto">
+      <nav className="no-scrollbar relative z-[1] flex-1 overflow-y-auto">
         {NAV.map((n) => {
           const on = view === n.id;
           const badge = n.id === "clients" ? data.tenants.length : n.id === "renewals" ? attention.length : 0;
@@ -407,18 +415,22 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           </div>
         </header>
 
-        {view === "overview" && <OverviewView api={api} />}
-        {view === "clients" && <ClientsView api={api} />}
-        {view === "subscriptions" && <SubscriptionsView api={api} />}
-        {view === "payments" && <PaymentsView api={api} />}
-        {view === "renewals" && <RenewalsView api={api} />}
-        {view === "plans" && <PlansView api={api} />}
-        {view === "databases" && <DatabasesView api={api} />}
-        {view === "activity" && <ActivityView api={api} />}
-        {view === "settings" && <SettingsView api={api} onSignOut={() => void fetch("/api/admin/auth", { method: "DELETE" }).then(onSignedOut)} onReload={onReload} />}
+        {client ? (
+          <ClientDetailView key={client.id} api={api} t={client} onBack={() => setClientId(null)} onDeleted={(next) => { setData(next); setClientId(null); }} />
+        ) : (
+          <>
+            {view === "overview" && <OverviewView api={api} />}
+            {view === "clients" && <ClientsView api={api} />}
+            {view === "subscriptions" && <SubscriptionsView api={api} />}
+            {view === "payments" && <PaymentsView api={api} />}
+            {view === "renewals" && <RenewalsView api={api} />}
+            {view === "plans" && <PlansView api={api} />}
+            {view === "databases" && <DatabasesView api={api} />}
+            {view === "activity" && <ActivityView api={api} />}
+            {view === "settings" && <SettingsView api={api} onSignOut={() => void fetch("/api/admin/auth", { method: "DELETE" }).then(onSignedOut)} onReload={onReload} />}
+          </>
+        )}
       </main>
-
-      <AnimatePresence>{client && <ClientDrawer key={client.id} api={api} t={client} onClose={() => setClientId(null)} onDeleted={(next) => { setData(next); setClientId(null); }} />}</AnimatePresence>
 
       {payFor !== undefined && (
         <RecordPaymentModal
@@ -434,6 +446,26 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           }}
         />
       )}
+
+      {remindFor && (() => {
+        const target = data.tenants.find((x) => x.id === remindFor);
+        if (!target) return null;
+        return (
+          <RemindPaymentModal
+            tenant={target}
+            plans={data.plans}
+            now={now}
+            onClose={() => setRemindFor(null)}
+            onSubmit={async (message) => {
+              const r = await send("/api/admin/tenants/remind", "POST", { id: target.id, message });
+              if (r.ok) {
+                setRemindFor(null);
+                setToast(`Payment reminder popup sent to ${target.name}`);
+              }
+            }}
+          />
+        );
+      })()}
 
       {addOpen && (
         <AddClientModal

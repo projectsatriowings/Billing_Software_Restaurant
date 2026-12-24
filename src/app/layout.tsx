@@ -9,7 +9,7 @@ const jakarta = Plus_Jakarta_Sans({
 });
 
 export const metadata: Metadata = {
-  title: "ABC Restaurant",
+  title: "Atriowings",
   description: "Order from your table — menu, live order status and bill on your phone.",
 };
 

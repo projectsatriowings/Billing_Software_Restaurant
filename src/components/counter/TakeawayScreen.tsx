@@ -6,7 +6,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { Check, Loader2, Minus, Phone, Plus, ReceiptText, Search, ShoppingBag, StickyNote, Trash2, User, X } from "lucide-react";
 import type { PayMethod, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { indexMenu, type MenuDish } from "@/lib/menu";
-import { GST_RATE, formatINR } from "@/lib/order";
+import { formatINR } from "@/lib/order";
 import { canShowUpi, canUsePos } from "@/lib/payments";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
 import { buildThermalBillData, type ThermalBillData } from "@/lib/thermal-bill";
@@ -107,7 +107,9 @@ export function TakeawayScreen() {
   });
   const items = lines.reduce((n, l) => n + l.qty, 0);
   const subtotal = lines.reduce((s, l) => s + l.d.price * l.qty, 0);
-  const gst = Math.round(subtotal * GST_RATE * 100) / 100;
+  const cgst = Math.round(subtotal * ((v.shop.cgstPct ?? 2.5) / 100) * 100) / 100;
+  const sgst = Math.round(subtotal * ((v.shop.sgstPct ?? 2.5) / 100) * 100) / 100;
+  const gst = Math.round((cgst + sgst) * 100) / 100;
   const total = Math.round((subtotal + gst) * 100) / 100;
   const blocked = lines.find((l) => soldOut.has(l.d.id));
 
@@ -115,6 +117,7 @@ export function TakeawayScreen() {
   const methods = METHODS.filter((m) => v.payments.methods[m.id]);
   const method = methods.some((m) => m.id === picked) ? picked : (methods[0]?.id ?? "cash");
   const upiQr = v.payments.live && method === "upi" && canShowUpi(v.payments);
+  const upiMissing = v.payments.live && method === "upi" && !canShowUpi(v.payments);
   const posReady = v.payments.live && method === "card" && canUsePos(v.payments);
 
   const today = v.orders;
@@ -157,7 +160,7 @@ export function TakeawayScreen() {
             <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Takeaway</h1>
             <p className="mt-1 truncate text-[13.5px] font-medium text-muted">Bill parcel orders here — the customer pays first, then the kitchen cooks it under a token number.</p>
           </div>
-          <div className="ml-auto flex shrink-0 gap-2.5">
+          <div data-tour="takeaway-token" className="ml-auto flex shrink-0 gap-2.5">
             <Pill label="Next token" value={`#${v.nextToken}`} dark />
             <Pill label="Orders today" value={String(today.length)} />
             <Pill label="Takeaway sales" value={rupees(sales)} />
@@ -191,7 +194,7 @@ export function TakeawayScreen() {
                       type="button"
                       aria-pressed={active}
                       onClick={() => setCat(c.id)}
-                      className={`relative h-11 shrink-0 rounded-full px-4 text-[13px] font-extrabold whitespace-nowrap ${active ? "text-white" : "bg-white text-ink/75 shadow-soft hover:text-ink"}`}
+                      className={`relative h-11 shrink-0 rounded-full px-4 text-[13px] font-extrabold whitespace-nowrap ${active ? "text-white" : "bg-white text-ink-text/75 shadow-soft hover:text-ink-text"}`}
                     >
                       {active && <motion.span layoutId="takeaway-cat" transition={{ type: "spring", stiffness: 480, damping: 36 }} className="absolute inset-0 rounded-full bg-ink" />}
                       <span className="relative">{c.name}</span>
@@ -251,7 +254,7 @@ export function TakeawayScreen() {
                 lines.map(({ d, qty }) => (
                   <div key={d.id} className="flex animate-[pop-in_.3s_backwards] items-center gap-2.5 border-b border-dashed border-line py-2">
                     <span className="relative size-11 shrink-0 overflow-hidden rounded-xl" style={{ background: d.tint }}>
-                      <Image src={d.image} alt="" fill sizes="44px" className="object-cover" />
+                      <Image src={d.image} alt="" fill sizes="44px" unoptimized={d.image.startsWith("/api/")} className="object-cover" />
                     </span>
                     <div className="min-w-0 flex-1">
                       <b className="block truncate text-[13.5px] font-extrabold">{d.name}</b>
@@ -295,7 +298,7 @@ export function TakeawayScreen() {
                     type="button"
                     aria-pressed={method === m.id}
                     onClick={() => setMethod(m.id)}
-                    className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink" : "text-white/80 hover:bg-white/10"}`}
+                    className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink-text" : "text-white/80 hover:bg-white/10"}`}
                   >
                     {method === m.id && <motion.span layoutId="takeaway-method" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-[11px] bg-white" />}
                     <span className="relative">{m.label}</span>
@@ -304,9 +307,9 @@ export function TakeawayScreen() {
               </div>
               <button
                 type="button"
-                disabled={busy || items === 0 || Boolean(blocked) || methods.length === 0}
+                disabled={busy || items === 0 || Boolean(blocked) || methods.length === 0 || upiMissing}
                 onClick={() => (upiQr ? setUpiOpen(true) : posReady ? setPosOpen(true) : void place())}
-                className="relative mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-leaf-500 text-[14.5px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_rgb(127_165_58/0.45)] disabled:opacity-50 disabled:hover:bg-leaf-500 disabled:hover:shadow-none"
+                className="relative mt-2.5 flex h-12 w-full items-center justify-center gap-2 rounded-[14px] bg-leaf-500 text-[14.5px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_45%,transparent)] disabled:opacity-50 disabled:hover:bg-leaf-500 disabled:hover:shadow-none"
               >
                 {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" strokeWidth={3} />}
                 {items
@@ -317,9 +320,15 @@ export function TakeawayScreen() {
                       : `Collect ${formatINR(total)} & send to kitchen`
                   : "Add dishes to bill"}
               </button>
-              <p className="relative mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
-                {v.payments.live ? "Collect once the money is in" : "Test mode — no real charge"} · the bill shows Token #{v.nextToken}
-              </p>
+              {upiMissing ? (
+                <p className="relative mt-1.5 text-center text-[11px] font-bold text-[#ffb4a9]">
+                  UPI not set up — add your UPI ID in Payments &amp; Wi-Fi
+                </p>
+              ) : (
+                <p className="relative mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
+                  {v.payments.live ? "Collect once the money is in" : "Test mode — no real charge"} · the bill shows Token #{v.nextToken}
+                </p>
+              )}
             </div>
           </aside>
         </section>
@@ -390,7 +399,7 @@ function Field({ icon, value, onChange, placeholder, max, tel }: {
         aria-label={placeholder}
         maxLength={max}
         inputMode={tel ? "tel" : undefined}
-        className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink outline-none placeholder:text-muted"
+        className="min-w-0 flex-1 bg-transparent text-[13px] font-semibold text-ink-text outline-none placeholder:text-muted"
       />
     </label>
   );
@@ -406,7 +415,7 @@ function DishTile({ d, i, qty, out, onAdd }: { d: MenuDish; i: number; qty: numb
       className={`group rise flex flex-col overflow-hidden rounded-[20px] bg-white p-2 text-left shadow-soft transition-shadow enabled:hover:shadow-lift disabled:cursor-not-allowed ${qty ? "ring-2 ring-leaf-500" : ""}`}
     >
       <span className="relative block aspect-[4/3] overflow-hidden rounded-[14px]" style={{ background: d.tint }}>
-        <Image src={d.image} alt="" fill sizes="(min-width: 1280px) 220px, 280px" className={`object-cover transition-transform duration-500 ${out ? "grayscale" : "group-hover:scale-105"}`} />
+        <Image src={d.image} alt="" fill sizes="(min-width: 1280px) 220px, 280px" unoptimized={d.image.startsWith("/api/")} className={`object-cover transition-transform duration-500 ${out ? "grayscale" : "group-hover:scale-105"}`} />
         {qty > 0 && (
           <span className="absolute top-2 right-2 grid h-7 min-w-7 animate-[pop-in_.25s_backwards] place-items-center rounded-full bg-ink px-2 text-[12.5px] font-extrabold text-white">{qty}</span>
         )}

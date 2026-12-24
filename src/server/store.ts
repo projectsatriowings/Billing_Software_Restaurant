@@ -12,7 +12,7 @@ import { randomUUID } from "node:crypto";
 import type { ItemStatus } from "@/lib/order";
 import type { BillDiscount, CounterOrder, CounterRound, CounterTable, CounterView, FloorStatus, KitchenTicket, KitchenView, LiveRound, PayMethod, PaymentSplit, ReportsView, TableView, TakeawayOrder, TakeawayView } from "@/lib/api-types";
 import { DEFAULT_ROOMS, autoPlace, type FloorRoom } from "@/lib/layout";
-import { billOf } from "@/lib/order";
+import { billOf, formatINR } from "@/lib/order";
 import { cleanLogo, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
 import { startOfDay, startOfHour } from "./clock";
 import { newCode, state } from "./db";
@@ -67,6 +67,17 @@ export function touchTable(table: number) {
   state().seen[table] = Date.now();
 }
 
+/** Guest left the page: clear "seated" immediately if they haven't placed an order yet. */
+export function leaveTable(table: number) {
+  const s = state();
+  const t = s.tables[table];
+  if (t && (t.rounds.length > 0 || t.requests.length > 0 || t.billRequestedAt)) return;
+  if (s.seen[table] !== undefined) {
+    delete s.seen[table];
+    save();
+  }
+}
+
 export function getTable(table: number): StoredTable {
   const s = state();
   return (s.tables[table] ??= freshTable());
@@ -118,7 +129,7 @@ export function viewTable(table: number, now = Date.now()): TableView {
   const customerName = t.rounds.find((r) => r.by?.trim())?.by?.trim() || "Dine In Guest";
   const shop = resolveReceiptSettings(state().settings.receipt);
   const allLines = rounds.flatMap((r) => r.items);
-  const b = billOf(allLines, shop.serviceChargePct, t.discount);
+  const b = billOf(allLines, shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
   const discount: BillDiscount | null = t.discount && b.discountAmount > 0 ? { ...t.discount, amount: b.discountAmount } : null;
   return {
     now, table, sessionId: t.sessionId, rounds,
@@ -247,6 +258,8 @@ export function addRequest(table: number, kind: string) {
 export function requestBill(table: number) {
   const t = getTable(table);
   if (t.rounds.length === 0) throw new Error("Nothing to bill yet");
+  // the guest asks for the bill after eating: every dish has to have reached the table
+  if (!t.billRequestedAt && t.rounds.some((r) => r.items.some((it) => !it.pickedAt))) throw new Error("You can ask for the bill once your food is served");
   t.billRequestedAt ??= Date.now();
   save();
 }
@@ -255,7 +268,7 @@ export function totalOf(table: number) {
   const t = getTable(table);
   const shop = resolveReceiptSettings(state().settings.receipt);
   const allItems = t.rounds.flatMap((r) => r.items);
-  return billOf(allItems, shop.serviceChargePct, t.discount).total;
+  return billOf(allItems, shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct }).total;
 }
 
 function validateSplits(total: number, splits: PaymentSplit[]): PaymentSplit[] {
@@ -464,7 +477,7 @@ export function viewKitchen(now = Date.now()): KitchenView {
 /* Counter (cashier)                                                   */
 /* ------------------------------------------------------------------ */
 
-const SEEN_MS = 90_000;
+const SEEN_MS = 45_000;
 
 function roundStatus(r: StoredRound): CounterOrder["status"] {
   if (r.pickedAt) return "served";
@@ -502,7 +515,7 @@ function counterTable(table: number, t: StoredTable | undefined, now: number, pl
     }
   }
   const shop = resolveReceiptSettings(state().settings.receipt);
-  const b = billOf(allItems, shop.serviceChargePct, t?.discount);
+  const b = billOf(allItems, shop.serviceChargePct, t?.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
   const discount: BillDiscount | null = t?.discount && b.discountAmount > 0 ? { ...t.discount, amount: b.discountAmount } : null;
   const rounds = t?.rounds ?? [];
   const lastSeen = state().seen[table] ?? 0;
@@ -685,14 +698,20 @@ export function counterAction(
       delete s.seen[table];
       break;
     }
+    case "tour-seen":
+      // the guide tour opened for this shop: it never starts by itself again, on any device
+      s.settings.tourSeenAt ??= now;
+      break;
     case "request-done": {
       const r = s.tables[table]?.requests.find((q) => q.at === input.at && !q.doneAt);
       if (!r) throw new Error("Already handled");
+      // the guest's "I'm paying by …" ends only when the bill is settled, or the guest would see "Pay now" again
+      if (r.kind.startsWith("pay-")) throw new Error("Settle the bill to finish this — the guest is waiting to pay");
       r.doneAt = now;
       break;
     }
     case "all-requests-done":
-      for (const r of s.tables[table]?.requests ?? []) r.doneAt ??= now;
+      for (const r of s.tables[table]?.requests ?? []) if (!r.kind.startsWith("pay-")) r.doneAt ??= now;
       break;
     case "picked":
       if (!input.roundId) throw new Error("Missing order");
@@ -778,6 +797,16 @@ export function counterAction(
       if (!t) throw new Error("No open session");
       if (t.paidAt) throw new Error("Table already paid");
       const d = input.discount;
+      if (d && d.value > 0) {
+        const value = Number(d.value);
+        if (!Number.isFinite(value)) throw new Error("Enter the discount as a number");
+        if (d.type === "percent" && value > 100) throw new Error("A discount can't be more than 100%");
+        if (d.type !== "percent") {
+          const shop = resolveReceiptSettings(state().settings.receipt);
+          const full = billOf(t.rounds.flatMap((r) => r.items), shop.serviceChargePct, null, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct }).total;
+          if (value > full) throw new Error(`A discount can't be more than the bill (${formatINR(full)})`);
+        }
+      }
       if (!d || d.value <= 0) t.discount = null;
       else t.discount = { type: d.type === "percent" ? "percent" : "flat", value: Math.max(0, Number(d.value)), reason: d.reason?.trim().slice(0, 60) || undefined };
       break;
@@ -785,6 +814,8 @@ export function counterAction(
     case "save-receipt": {
       const r = input.receipt ?? {};
       const sc = Number(r.serviceChargePct);
+      const cgst = Number(r.cgstPct);
+      const sgst = Number(r.sgstPct);
       const prevLogo = s.settings.receipt?.logo;
       s.settings.receipt = {
         name: String(r.name ?? "").trim().slice(0, 60),
@@ -794,11 +825,17 @@ export function counterAction(
         gstin: String(r.gstin ?? "").trim().slice(0, 30),
         fssai: String(r.fssai ?? "").replace(/[^0-9]/g, "").slice(0, 14),
         billPrefix: String(r.billPrefix ?? "").trim().toUpperCase().slice(0, 10),
+        cgstPct: Number.isFinite(cgst) ? Math.min(28, Math.max(0, cgst)) : 2.5,
+        sgstPct: Number.isFinite(sgst) ? Math.min(28, Math.max(0, sgst)) : 2.5,
         serviceChargePct: Number.isFinite(sc) ? Math.min(25, Math.max(0, sc)) : 5,
       };
       // logo: left out = keep the current one, "" = remove it
       const logo = r.logo === undefined ? prevLogo : cleanLogo(r.logo);
       if (logo) s.settings.receipt.logo = logo;
+      const tc = r.themeColor === undefined ? s.settings.receipt?.themeColor : String(r.themeColor ?? "").trim();
+      if (tc && /^#[0-9a-f]{6}$/i.test(tc)) s.settings.receipt.themeColor = tc.toLowerCase();
+      const dc = r.darkColor === undefined ? s.settings.receipt?.darkColor : String(r.darkColor ?? "").trim();
+      if (dc && /^#[0-9a-f]{6}$/i.test(dc)) s.settings.receipt.darkColor = dc.toLowerCase();
       break;
     }
     default:
@@ -926,7 +963,7 @@ export function viewReports(now = Date.now()): ReportsView {
 
   for (const t of paidToday) {
     const items = t.rounds.flatMap((r) => r.items);
-    const b = billOf(items, t.table === 0 ? 0 : shop.serviceChargePct, t.discount);
+    const b = billOf(items, t.table === 0 ? 0 : shop.serviceChargePct, t.discount, { cgstPct: shop.cgstPct, sgstPct: shop.sgstPct });
     const paidAmt = t.payment?.amount ?? b.total;
     sales += paidAmt;
     subtotal += b.subtotal;

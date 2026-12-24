@@ -93,8 +93,9 @@ export async function ensureSchemaAndSeed(targetPool: pg.Pool, shopName?: string
         // only the built-in demo store gets the sample dishes; a registered restaurant starts
         // with an empty menu and builds its own in Counter → Menu
         menu: targetPool === g.__abcPool ? structuredClone(SEED_MENU).map((cat) => ({ ...cat, station: cat.station ?? stationOf(cat.id) })) : [],
-        // five starter tables (1–4 seat 8, 5 seats 4); they get floor spots automatically
-        tableConfig: [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
+        // the demo store gets five starter tables (1–4 seat 8, 5 seats 4; floor spots automatic);
+        // a registered restaurant starts with none and adds its own in Counter → Tables & QR
+        tableConfig: targetPool !== g.__abcPool ? [] : [8, 8, 8, 8, 4].map((seats, i) => ({ table: i + 1, seats, code: newCode(), codeAt: now, printedAt: null, scans: { day: "", count: 0 }, room: "main", x: null, z: null, turn: 0 as const })),
       };
       await write(c, diff(rowsOf(emptyState(), now), rowsOf(s, now)));
     }
@@ -190,7 +191,7 @@ const emptyState = (): State => ({
   takeaway: [],
   soldOut: [],
   tableConfig: [],
-  settings: { baseUrl: null, receipt: null, rooms: null, stations: null, wifi: null, payments: null },
+  settings: { baseUrl: null, receipt: null, rooms: null, stations: null, wifi: null, payments: null, kitchenLogin: null },
   menu: [],
   seen: {},
   games: null,
@@ -315,6 +316,8 @@ function toState(results: pg.QueryResult[], scope: Scope, now: number): State {
     if (r.key === "stations" && Array.isArray(r.value) && r.value.length) s.settings.stations = r.value;
     if (r.key === "wifi" && r.value && typeof r.value === "object") s.settings.wifi = r.value;
     if (r.key === "payments" && r.value && typeof r.value === "object") s.settings.payments = r.value;
+    if (r.key === "kitchen_login" && r.value && typeof r.value === "object") s.settings.kitchenLogin = r.value;
+    if (r.key === "tour_seen" && typeof r.value === "number") s.settings.tourSeenAt = r.value;
   }
 
   s.tableConfig = rows.tables.map((r) => ({
@@ -458,6 +461,8 @@ function rowsOf(s: State, now: number): TableRows[] {
   if (s.settings.stations) settings.set("stations", { key: "stations", value: JSON.stringify(s.settings.stations) });
   if (s.settings.wifi) settings.set("wifi", { key: "wifi", value: JSON.stringify(s.settings.wifi) });
   if (s.settings.payments) settings.set("payments", { key: "payments", value: JSON.stringify(s.settings.payments) });
+  if (s.settings.kitchenLogin) settings.set("kitchen_login", { key: "kitchen_login", value: JSON.stringify(s.settings.kitchenLogin) });
+  if (s.settings.tourSeenAt) settings.set("tour_seen", { key: "tour_seen", value: JSON.stringify(s.settings.tourSeenAt) });
   const tables = map(s.tableConfig, (c) => String(c.table), (c) => ({
     table_no: c.table,
     seats: c.seats,
@@ -563,7 +568,7 @@ function rowsOf(s: State, now: number): TableRows[] {
     { table: "order_rounds", key: ["id"], rows: rounds, deletable: true },
     { table: "order_items", key: ["id"], rows: orderItems, deletable: true },
     { table: "table_requests", key: ["id"], rows: requests },
-    { table: "guest_seen", key: ["table_no"], rows: seen },
+    { table: "guest_seen", key: ["table_no"], rows: seen, deletable: true },
   ];
   if (s.games) {
     const gm = s.games;

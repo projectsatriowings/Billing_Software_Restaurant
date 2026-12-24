@@ -7,6 +7,7 @@ import * as THREE from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import type { FloorStatus } from "@/lib/api-types";
 import { footprint, tableLength, type Turn } from "@/lib/layout";
+import { currentBrandColor } from "@/lib/theme-color";
 import { STATUS } from "./status";
 
 export { THREE };
@@ -172,6 +173,11 @@ const FOOD_ON: FloorStatus[] = ["eating", "bill", "cleaning"];
 
 /* ---------- one table with a sofa on each long side ---------- */
 
+/** Sofas take the shop's theme colour (a soft fabric shade of it); set before each table is built. */
+function syncThemeMaterials() {
+  M().frame.color.set(currentBrandColor("--color-sofa", "#6d7a58"));
+}
+
 export function buildSet({ seats, status = "free", occupied = false, glow = true, rug = true }: {
   seats: number;
   status?: FloorStatus;
@@ -179,6 +185,7 @@ export function buildSet({ seats, status = "free", occupied = false, glow = true
   glow?: boolean;
   rug?: boolean;
 }) {
+  syncThemeMaterials();
   const m = M();
   const g = new THREE.Group();
   const back = Math.ceil(seats / 2), front = Math.floor(seats / 2);
@@ -288,10 +295,11 @@ const outlineMats = new Map<string, THREE.MeshBasicMaterial>();
 /** Rounded outline the size of a table's footprint: drop spot, old spot, selection. */
 export function outline(seats: number, turn: Turn, style: "drop" | "blocked" | "was" | "selected") {
   const f = footprint(seats, turn);
-  const key = `${style}-${f.w.toFixed(2)}-${f.d.toFixed(2)}`;
+  const brand = currentBrandColor(); // the shop's own theme colour
+  const key = `${style}-${f.w.toFixed(2)}-${f.d.toFixed(2)}-${style === "drop" ? brand : style === "selected" ? currentBrandColor("--color-ink-text", "#141414") : ""}`;
   let mat = outlineMats.get(key);
   if (!mat) {
-    const S = { drop: ["#7fa53a", 0.16, true, 11], blocked: ["#f26b3a", 0.14, true, 11], was: ["#9a9a92", 0.05, true, 9], selected: ["#141414", 0.04, false, 10] } as const;
+    const S = { drop: [brand, 0.16, true, 11], blocked: ["#f26b3a", 0.14, true, 11], was: ["#9a9a92", 0.05, true, 9], selected: [currentBrandColor("--color-ink-text", "#141414"), 0.04, false, 10] } as const;
     const [color, fill, dashed, width] = S[style];
     const c = document.createElement("canvas");
     c.width = Math.round(f.w * 110);

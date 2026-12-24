@@ -10,7 +10,7 @@ import { DEFAULT_POS, POS_CONNECTIONS, POS_PROVIDERS, UPI_ID, posProviderLabel, 
 import { wifiQrPayload } from "@/lib/restaurant";
 import { useLive } from "@/lib/use-live";
 import type { ShopSettingsView, WifiSettings } from "@/server/shop";
-import { PageSkeleton, useCounterSignOut } from "./CounterShell";
+import { PageSkeleton, useCounterSignOut, useUnsavedGuard } from "./CounterShell";
 
 const METHOD_ROWS: { id: PayMethod; label: string; where: string; Icon: typeof Smartphone }[] = [
   { id: "upi", label: "UPI", where: "Straight to the bank account linked to your UPI ID", Icon: Smartphone },
@@ -59,10 +59,11 @@ export function PaymentsScreen() {
           <h1 className="text-[25px] leading-tight font-extrabold tracking-tight">Payments &amp; Wi-Fi</h1>
           <p className="mt-1 text-[13.5px] font-medium text-muted">Where guests&apos; money goes, the ways you take it, and the Wi-Fi guests see.</p>
         </header>
-        <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+        {/* Payments and the POS machine side by side (same height), Guest Wi-Fi across the full width below */}
+        <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
           <PaymentsForm initial={v.payments} shopName={v.shopName} post={post} />
-          <div className="flex flex-col gap-5">
-            <PosDeviceCard initial={v.payments.pos ?? DEFAULT_POS} cardEnabled={v.payments.methods.card} post={post} />
+          <PosDeviceCard initial={v.payments.pos ?? DEFAULT_POS} cardEnabled={v.payments.methods.card} post={post} />
+          <div className="xl:col-span-2">
             <WifiForm initial={v.wifi} post={post} />
           </div>
         </div>
@@ -92,8 +93,9 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
   const [saved, setSaved] = useState(initial);
   const [busy, setBusy] = useState(false);
   const dirty = JSON.stringify(p) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
   const upiOk = UPI_ID.test(p.upiId.trim());
-  const upiError = p.upiId.trim() && !upiOk ? "Looks like name@bank — e.g. abcrestaurant@okhdfcbank" : null;
+  const upiError = p.upiId.trim() && !upiOk ? "Looks like name@bank — e.g. yourshop@okhdfcbank" : null;
   const needsUpi = p.live && p.methods.upi && !upiOk;
   const noMethod = !p.methods.upi && !p.methods.card && !p.methods.cash;
 
@@ -108,7 +110,7 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
   };
 
   return (
-    <section style={{ "--i": 1 } as CSSProperties} className="rise rounded-3xl bg-white p-6 shadow-soft">
+    <section data-tour="payments" style={{ "--i": 1 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
       <h2 className="text-[18px] font-extrabold">Payments</h2>
 
       {/* test or real */}
@@ -127,7 +129,7 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
               className={`relative flex items-center gap-3 rounded-xl p-3 text-left ${on ? "" : "hover:bg-white/60"}`}
             >
               {on && <motion.span layoutId="pay-mode-pill" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-xl bg-white shadow-soft" />}
-              <span className={`relative grid size-10 shrink-0 place-items-center rounded-xl ${on ? (o.live ? "bg-leaf-500 text-white" : "bg-ink text-white") : "bg-white text-ink/60"}`}>
+              <span className={`relative grid size-10 shrink-0 place-items-center rounded-xl ${on ? (o.live ? "bg-leaf-500 text-white" : "bg-ink text-white") : "bg-white text-ink-text/60"}`}>
                 <o.Icon className="size-5" />
               </span>
               <span className="relative min-w-0">
@@ -146,36 +148,43 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
 
       {/* UPI */}
       <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Field label="Your UPI ID" hint={upiError ?? "Guests' UPI payments go to the bank account linked to it"} error={Boolean(upiError) || needsUpi}>
+        <Field
+          label="Your UPI ID"
+          hint={upiError ?? (!p.upiId.trim() ? "Add your UPI ID to accept UPI payments." : "Guests' UPI payments go to the bank account linked to it")}
+          error={Boolean(upiError) || needsUpi}
+        >
           <input
             value={p.upiId}
             onChange={(e) => setP({ ...p, upiId: e.target.value })}
-            placeholder="abcrestaurant@okhdfcbank"
+            placeholder="yourshop@bank"
             autoComplete="off"
             spellCheck={false}
             maxLength={100}
-            className="h-12 w-full rounded-2xl bg-surface px-4 font-mono text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
+            className="h-12 w-full rounded-2xl bg-surface px-4 font-mono text-[14.5px] font-bold outline-none placeholder:font-sans placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />
         </Field>
         <Field label="Name guests see in their UPI app" hint="Usually the shop name on your bank account">
           <input
             value={p.payeeName}
             onChange={(e) => setP({ ...p, payeeName: e.target.value })}
-            placeholder={shopName}
+            placeholder="e.g. Your shop name"
             maxLength={50}
-            className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
+            className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none placeholder:font-semibold placeholder:text-[#b5b5b0] focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />
         </Field>
       </div>
 
       {/* ways to pay */}
-      <h3 className="mt-5 text-[13px] font-extrabold text-ink/70">Ways you take money</h3>
+      <h3 className="mt-5 text-[13px] font-extrabold text-ink-text/70">Ways you take money</h3>
       <ul className="mt-2 space-y-2">
         {METHOD_ROWS.map(({ id, label, where, Icon }) => {
           const cardHint =
             id === "card" && initial.pos?.connected
               ? `Connected: ${initial.pos.deviceName || posProviderLabel(initial.pos.provider)} · TID ${initial.pos.terminalId}`
-              : where;
+              : id === "upi" && !upiOk
+                ? "Add your UPI ID above to accept UPI payments"
+                : where;
+          const blockedLiveUpi = id === "upi" && p.live && !upiOk;
           return (
             <li key={id} className="flex items-center gap-3 rounded-2xl bg-surface px-3 py-2.5">
               <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-white">
@@ -183,18 +192,25 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
               </span>
               <span className="min-w-0 flex-1">
                 <b className="block text-[14px] font-extrabold">{label}</b>
-                <span className="block truncate text-[12px] font-semibold text-muted">{cardHint}</span>
+                <span className={`block truncate text-[12px] font-semibold ${id === "upi" && needsUpi ? "text-nonveg" : "text-muted"}`}>{cardHint}</span>
               </span>
-              <Switch on={p.methods[id]} label={`Take ${label}`} onChange={(on) => setP({ ...p, methods: { ...p.methods, [id]: on } })} />
+              <Switch
+                on={blockedLiveUpi ? false : p.methods[id]}
+                label={`Take ${label}`}
+                onChange={(on) => {
+                  if (blockedLiveUpi && on) return;
+                  setP({ ...p, methods: { ...p.methods, [id]: on } });
+                }}
+              />
             </li>
           );
         })}
       </ul>
 
-      <div className="mt-4 flex items-start gap-3 rounded-2xl bg-leaf-50 p-3.5 text-[12.5px] font-semibold text-ink/75">
+      <div className="mt-4 flex items-start gap-3 rounded-2xl bg-leaf-50 p-3.5 text-[12.5px] font-semibold text-ink-text/75">
         <Landmark className="mt-0.5 size-[18px] shrink-0 text-leaf-600" />
         <p>
-          <b className="font-extrabold text-ink">Your bank details stay with your bank.</b> The app never asks for your account number or IFSC: UPI needs
+          <b className="font-extrabold text-ink-text">Your bank details stay with your bank.</b> The app never asks for your account number or IFSC: UPI needs
           only the UPI ID. For payments that confirm themselves, a payment gateway (Razorpay, Cashfree …) can be added later — its account holds your bank details.
         </p>
       </div>
@@ -203,14 +219,14 @@ function PaymentsForm({ initial, shopName, post }: { initial: PaymentSettings; s
         <div className="mt-4 flex items-center gap-4 rounded-2xl border-2 border-dashed border-leaf-300 p-3">
           <UpiQr payments={{ ...p, upiId: p.upiId.trim() }} amount={100} note={`${shopName} test`} className="size-28" />
           <p className="text-[12.5px] font-semibold text-muted">
-            <b className="block text-[13.5px] font-extrabold text-ink">What guests scan</b>
-            A sample ₹100 bill to <span className="font-mono text-ink">{p.upiId.trim()}</span>. Guests see this on their bill with the exact amount,
+            <b className="block text-[13.5px] font-extrabold text-ink-text">What guests scan</b>
+            A sample ₹100 bill to <span className="font-mono text-ink-text">{p.upiId.trim()}</span>. Guests see this on their bill with the exact amount,
             and the counter can show it too. Scan it with your own UPI app to check the name — then cancel without paying.
           </p>
         </div>
       )}
 
-      <div className="mt-5 flex items-center gap-3">
+      <div className="mt-auto flex items-center gap-3 pt-5">
         <p className={`min-w-0 flex-1 text-[12px] font-bold ${needsUpi || noMethod ? "text-nonveg" : "text-muted"}`}>
           {noMethod ? "Keep at least one way to pay." : needsUpi ? "Add a valid UPI ID (or switch UPI off) to take real payments." : dirty ? "Changes not saved yet" : "Saved"}
         </p>
@@ -243,6 +259,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
     pos.terminalId.trim() !== saved.terminalId.trim() ||
     pos.connection !== saved.connection ||
     pos.host.trim() !== saved.host.trim();
+  useUnsavedGuard(dirty);
 
   const connIcon = (c: PosConnection) => {
     if (c === "wifi") return <Wifi className="size-3.5" />;
@@ -278,9 +295,9 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
   };
 
   return (
-    <section style={{ "--i": 2 } as CSSProperties} className="rise rounded-3xl bg-white p-6 shadow-soft">
+    <section style={{ "--i": 2 } as CSSProperties} className="rise flex flex-col rounded-3xl bg-white p-6 shadow-soft">
       <div className="flex items-center gap-3">
-        <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${saved.connected ? "bg-leaf-100 text-leaf-600" : "bg-surface text-ink/60"}`}>
+        <span className={`grid size-10 shrink-0 place-items-center rounded-2xl ${saved.connected ? "bg-leaf-100 text-leaf-600" : "bg-surface text-ink-text/60"}`}>
           <CreditCard className="size-5" />
         </span>
         <div className="min-w-0 flex-1">
@@ -302,7 +319,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
       </div>
 
       {!cardEnabled && (
-        <p className="mt-3 rounded-2xl bg-butter px-3.5 py-2.5 text-[12px] font-semibold text-ink/80">
+        <p className="mt-3 rounded-2xl bg-butter px-3.5 py-2.5 text-[12px] font-semibold text-ink-text/80">
           Card payments are currently switched off in Payments — turn on Card to use this POS at checkout.
         </p>
       )}
@@ -320,7 +337,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
                   aria-pressed={on}
                   onClick={() => setPos({ ...pos, provider: pr.id as PosProvider })}
                   className={`h-9 rounded-full px-3.5 text-[12.5px] font-bold transition ${
-                    on ? "bg-ink text-white" : "bg-surface text-ink/75 hover:bg-leaf-50"
+                    on ? "bg-ink text-white" : "bg-surface text-ink-text/75 hover:bg-leaf-50"
                   }`}
                 >
                   {pr.label}
@@ -342,7 +359,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
                   aria-pressed={on}
                   onClick={() => setPos({ ...pos, connection: c.id })}
                   className={`flex h-9 items-center justify-center gap-1.5 rounded-xl text-[12px] font-bold transition ${
-                    on ? "bg-ink text-white" : "bg-surface text-ink/75 hover:bg-leaf-50"
+                    on ? "bg-ink text-white" : "bg-surface text-ink-text/75 hover:bg-leaf-50"
                   }`}
                 >
                   {connIcon(c.id)} {c.label}
@@ -388,9 +405,25 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
         )}
       </div>
 
-      <p className="mt-3 rounded-2xl bg-surface px-3.5 py-2.5 text-[12px] font-semibold text-ink/70">
-        When connected, card collections at the counter and takeaway send the exact bill total to this POS and record the card amount into <b>Today&apos;s sales</b> &amp; <b>Reports</b>.
-      </p>
+      {/* grows when the card is stretched next to Payments, keeping the note and button at the bottom */}
+      <div aria-hidden="true" className="min-h-3 flex-1" />
+      <div className="rounded-2xl bg-surface p-3.5">
+        <p className="text-[12px] font-extrabold text-ink-text/80">How card payments work once connected</p>
+        <ol className="mt-2 space-y-2">
+          {[
+            <>The counter or takeaway sends the exact bill total to this POS</>,
+            <>The guest taps, inserts or swipes the card on the machine</>,
+            <>
+              The card amount is recorded in <b>Today&apos;s sales</b> &amp; <b>Reports</b>
+            </>,
+          ].map((text, i) => (
+            <li key={i} className="flex items-start gap-2.5 text-[12px] font-semibold text-ink-text/70">
+              <span className="grid size-5 shrink-0 place-items-center rounded-full bg-white text-[10.5px] font-extrabold text-ink-text">{i + 1}</span>
+              <span className="pt-0.5">{text}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2.5">
         {saved.connected && (
@@ -398,7 +431,7 @@ function PosDeviceCard({ initial, cardEnabled, post }: { initial: PosDeviceSetti
             type="button"
             disabled={busy}
             onClick={() => void disconnect()}
-            className="flex h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-bold text-ink hover:bg-line disabled:opacity-50"
+            className="flex h-11 items-center gap-1.5 rounded-full bg-surface px-4 text-[13px] font-bold text-ink-text hover:bg-line disabled:opacity-50"
           >
             <Unplug className="size-4" /> Disconnect
           </button>
@@ -426,6 +459,7 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
   const [reveal, setReveal] = useState(false);
   const [qr, setQr] = useState("");
   const dirty = JSON.stringify(w) !== JSON.stringify(saved);
+  useUnsavedGuard(dirty);
   const shortPass = w.password.length > 0 && w.password.length < 8;
 
   useEffect(() => {
@@ -458,12 +492,12 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
         {w.show ? "Shown on the guests' games page and, if you choose, on the table QR cards." : "Guests won't see any Wi-Fi details."}
       </p>
 
-      <div className={`mt-4 space-y-3 ${w.show ? "" : "pointer-events-none opacity-45"}`}>
+      <div className={`mt-4 grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1.1fr)] ${w.show ? "" : "pointer-events-none opacity-45"}`}>
         <Field label="Network name">
           <input
             value={w.ssid}
             onChange={(e) => setW({ ...w, ssid: e.target.value })}
-            placeholder="ABC_Guest"
+            placeholder="Guest_WiFi"
             maxLength={32}
             className="h-12 w-full rounded-2xl bg-surface px-4 text-[14.5px] font-bold outline-none focus:bg-white focus:ring-2 focus:ring-leaf-500"
           />
@@ -486,8 +520,8 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
         {w.ssid.trim() && qr && (
           <div className="flex items-center gap-4 rounded-2xl bg-sky/40 p-3">
             <div className="size-24 shrink-0 overflow-hidden rounded-xl bg-white p-1 [&_svg]:size-full" dangerouslySetInnerHTML={{ __html: qr }} />
-            <p className="text-[12.5px] font-semibold text-ink/70">
-              <b className="flex items-center gap-1.5 text-[13.5px] font-extrabold text-ink">
+            <p className="text-[12.5px] font-semibold text-ink-text/70">
+              <b className="flex items-center gap-1.5 text-[13.5px] font-extrabold text-ink-text">
                 <Wifi className="size-4" /> {w.ssid.trim()}
               </b>
               Guests scan this with their camera to join.
@@ -513,7 +547,7 @@ function WifiForm({ initial, post }: { initial: WifiSettings; post: (p: Record<s
 
 /* ------------------------------ bits ------------------------------ */
 
-function Field({ label, hint, error, children }: { label: string; hint?: string | null; error?: boolean; children: ReactNode }) {
+export function Field({ label, hint, error, children }: { label: string; hint?: string | null; error?: boolean; children: ReactNode }) {
   return (
     <label className="block">
       <span className="text-[12.5px] font-bold text-muted">{label}</span>

@@ -15,11 +15,14 @@ interface TableState {
 const EMPTY: TableState = { cart: {} };
 
 const listeners = new Set<() => void>();
-const cache = new Map<number, TableState>();
-const key = (table: number) => `abc-restaurant:table:${table}`;
+const cache = new Map<string, TableState>();
+const tenantScope = () => (typeof window !== "undefined" ? window.location.pathname.match(/^\/r\/([^/]+)/)?.[1] : null) ?? "default";
+const cacheKey = (table: number) => `${tenantScope()}:table:${table}`;
+const key = (table: number) => `atriowings:${tenantScope()}:table:${table}`;
 
 function read(table: number): TableState {
-  const hit = cache.get(table);
+  const ck = cacheKey(table);
+  const hit = cache.get(ck);
   if (hit) return hit;
   let state = EMPTY;
   try {
@@ -28,12 +31,12 @@ function read(table: number): TableState {
   } catch {
     /* private mode or bad JSON — start empty */
   }
-  cache.set(table, state);
+  cache.set(ck, state);
   return state;
 }
 
 function write(table: number, next: TableState) {
-  cache.set(table, next);
+  cache.set(cacheKey(table), next);
   try {
     sessionStorage.setItem(key(table), JSON.stringify(next));
   } catch {

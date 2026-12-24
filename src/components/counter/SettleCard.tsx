@@ -7,7 +7,7 @@ import { PosCollectModal } from "@/components/PosTerminal";
 import { SplitBillModal } from "@/components/SplitBillModal";
 import { ThermalBillPreview } from "@/components/ThermalBillPreview";
 import { UpiCollectModal } from "@/components/UpiQr";
-import type { CounterRound, CounterTable, PayMethod, PaymentSplit } from "@/lib/api-types";
+import type { CounterRound, CounterTable, PayMethod } from "@/lib/api-types";
 import { formatINR } from "@/lib/order";
 import { canShowUpi, canUsePos, type PaymentSettings } from "@/lib/payments";
 import type { ShopReceiptSettings } from "@/lib/restaurant";
@@ -31,7 +31,7 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
   payments: PaymentSettings;
   menu: { id: string; name: string; price: number }[];
   now: number;
-  onPay: (table: number, method: PayMethod, splits?: PaymentSplit[]) => Promise<void>;
+  onPay: (table: number, method: PayMethod) => Promise<void>;
   onCleaned: (table: number) => Promise<void>;
   onAction: (payload: Record<string, unknown>, done?: string) => Promise<void>;
 }) {
@@ -72,13 +72,12 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
   const paid = Boolean(t.paidAt);
   // the ways this shop takes money; the guest's own "I'm paying by …" is picked first
   const methods = METHODS.filter((m) => payments.methods[m.id]);
-  const claimedRaw = t.requests.findLast((r) => r.kind.startsWith("pay-"))?.kind.slice(4);
-  const claimed = (claimedRaw && !claimedRaw.includes("+") ? claimedRaw : undefined) as PayMethod | undefined;
-  const claimedSplit = claimedRaw?.includes("+") ? claimedRaw.toUpperCase() : undefined;
+  const claimed = t.requests.findLast((r) => r.kind.startsWith("pay-"))?.kind.slice(4) as PayMethod | undefined;
   const allowed = (m: PayMethod | undefined) => (m && methods.some((x) => x.id === m) ? m : undefined);
   const method: PayMethod = allowed(picked?.table === t.table ? picked.method : undefined) ?? allowed(claimed) ?? methods[0]?.id ?? "cash";
   const setMethod = (m: PayMethod) => setPicked({ table: t.table, method: m });
   const upiQr = payments.live && method === "upi" && canShowUpi(payments);
+  const upiMissing = payments.live && method === "upi" && !canShowUpi(payments);
   const posReady = payments.live && method === "card" && canUsePos(payments);
   const modeNote = payments.live ? "" : " · test mode";
   const bill = buildThermalBillData({
@@ -120,16 +119,12 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
         <div className="min-w-0">
           <small className="block truncate text-[11px] font-semibold text-white/60">
             {paid
-              ? t.payment?.splits?.length
-                ? `Table ${t.table} paid by ${t.payment.splits.map((s) => `${s.method.toUpperCase()} ${money(s.amount)}`).join(" + ")}`
-                : `Table ${t.table} paid by ${t.payment?.method.toUpperCase()}`
-              : claimedSplit
-                ? `To collect · guest paying by ${claimedSplit}`
-                : claimed
-                  ? `To collect · guest ${claimed === "upi" ? "says paid by UPI" : `paying by ${claimed}`}`
-                  : t.billRequestedAt
-                    ? `To collect · asked ${ago(now - t.billRequestedAt)} ago`
-                    : `To collect · Table ${t.table}`}
+              ? `Table ${t.table} paid by ${t.payment?.method.toUpperCase()}`
+              : claimed
+                ? `To collect · guest ${claimed === "upi" ? "says paid by UPI" : `paying by ${claimed}`}`
+                : t.billRequestedAt
+                  ? `To collect · asked ${ago(now - t.billRequestedAt)} ago`
+                  : `To collect · Table ${t.table}`}
           </small>
           <b className="block text-[24px] leading-tight font-extrabold tracking-tight">{rupees(paid ? t.payment?.amount ?? t.total : t.total)}</b>
         </div>
@@ -163,7 +158,7 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
             type="button"
             disabled={busy}
             onClick={() => run(() => onCleaned(t.table))}
-            className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-white text-[14px] font-extrabold text-ink hover:bg-leaf-100 disabled:opacity-60"
+            className="flex h-11 w-full items-center justify-center gap-2 rounded-[14px] bg-white text-[14px] font-extrabold text-ink-text hover:bg-leaf-100 disabled:opacity-60"
           >
             {busy ? <Loader2 className="size-4 animate-spin" /> : <Sparkles className="size-4" />} Table wiped — free it
           </button>
@@ -182,7 +177,7 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
                   type="button"
                   aria-pressed={method === m.id}
                   onClick={() => setMethod(m.id)}
-                  className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink" : "text-white/80 hover:bg-white/10"}`}
+                  className={`relative h-9 rounded-[11px] text-[13px] font-extrabold ${method === m.id ? "text-ink-text" : "text-white/80 hover:bg-white/10"}`}
                 >
                   {method === m.id && <motion.span layoutId="settle-method" transition={{ type: "spring", stiffness: 500, damping: 36 }} className="absolute inset-0 rounded-[11px] bg-white" />}
                   <span className="relative">{m.label}</span>
@@ -211,30 +206,25 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
                 <CreditCard className="size-5" />
               </button>
             )}
-            {methods.length >= 2 && (
-              <button
-                type="button"
-                onClick={() => setSplitOpen(true)}
-                title="Split payment across 2 methods"
-                aria-label="Split payment"
-                className="flex h-11 shrink-0 items-center gap-1 rounded-[14px] bg-white/10 px-3 text-[12.5px] font-extrabold text-white hover:bg-white/25"
-              >
-                <Users className="size-3.5" /> Split
-              </button>
-            )}
             <button
               type="button"
-              disabled={busy || methods.length === 0}
+              disabled={busy || methods.length === 0 || upiMissing}
               onClick={() => (posReady ? setPosOpen(true) : void collectAndShowBill())}
-              className="flex h-11 items-center gap-2 rounded-[14px] bg-leaf-500 px-4 text-[14px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_rgb(127_165_58/0.45)] disabled:opacity-60"
+              className="flex h-11 items-center gap-2 rounded-[14px] bg-leaf-500 px-4 text-[14px] font-extrabold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_45%,transparent)] disabled:opacity-60"
             >
               {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />} {posReady ? "POS" : "Collect"}
             </button>
           </div>
-          <p className="mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
-            {breakdown}
-            {modeNote}
-          </p>
+          {upiMissing ? (
+            <p className="mt-1.5 text-center text-[11px] font-bold text-[#ffb4a9]">
+              UPI not set up — add your UPI ID in Payments &amp; Wi-Fi
+            </p>
+          ) : (
+            <p className="mt-1.5 text-center text-[10.5px] font-semibold text-white/45">
+              {breakdown}
+              {modeNote}
+            </p>
+          )}
         </div>
       )}
     </div>
@@ -286,14 +276,12 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
     )}
     {splitOpen && (
       <SplitBillModal
+        lines={t.lines}
+        serviceChargePct={shop.serviceChargePct}
+        cgstPct={shop.cgstPct}
+        sgstPct={shop.sgstPct}
+        discount={t.discount}
         grandTotal={t.total}
-        payments={payments}
-        paid={paid}
-        upiNote={`${shop.name} · Table ${t.table}`}
-        onCollectSplit={async (splits) => {
-          await onPay(t.table, splits[0].method, splits);
-          setBillOpen(true);
-        }}
         onClose={() => setSplitOpen(false)}
       />
     )}
@@ -303,17 +291,17 @@ export function SettleCard({ t, shop, payments, menu, now, onPay, onCleaned, onA
 
 export function ThermalBillModal({ bill, onClose }: { bill: ThermalBillData; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4 backdrop-blur-xs" onClick={onClose}>
       <div
         className="flex max-h-[90dvh] w-full max-w-[400px] flex-col overflow-hidden rounded-3xl bg-surface shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line bg-white px-5 py-3.5">
           <div>
-            <b className="text-[15px] font-extrabold text-ink">Thermal Bill · {bill.orderType === "Takeaway" ? `Takeaway ${bill.tokenNo}` : bill.tableNo}</b>
+            <b className="text-[15px] font-extrabold text-ink-text">Thermal Bill · {bill.orderType === "Takeaway" ? `Takeaway ${bill.tokenNo}` : bill.tableNo}</b>
             <p className="text-[11px] font-semibold text-muted">{bill.billNo} · {bill.paid ? `Paid (${bill.paymentMode})` : "Unpaid preview"}</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full bg-surface text-ink hover:bg-line">
+          <button type="button" onClick={onClose} aria-label="Close" className="grid size-8 place-items-center rounded-full bg-surface text-ink-text hover:bg-line">
             <X className="size-4" />
           </button>
         </div>
@@ -326,7 +314,7 @@ export function ThermalBillModal({ bill, onClose }: { bill: ThermalBillData; onC
           <button
             type="button"
             onClick={() => downloadThermalBillPng(bill)}
-            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[13px] font-extrabold text-ink hover:bg-line"
+            className="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-line bg-surface text-[13px] font-extrabold text-ink-text hover:bg-line"
           >
             <Download className="size-4" /> Download PNG
           </button>
@@ -378,9 +366,9 @@ function ManageOrdersModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4 backdrop-blur-xs" onClick={onClose}>
       <div
-        className="flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-3xl bg-white text-ink shadow-lift"
+        className="flex max-h-[90dvh] w-full max-w-[520px] flex-col overflow-hidden rounded-3xl bg-white text-ink-text shadow-lift"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
@@ -424,7 +412,7 @@ function ManageOrdersModal({
                         disabled={busy}
                         onClick={() => void run({ action: "set-round-status", roundId: r.id, status: st.id }, `Order #${r.code} → ${st.label}`)}
                         className={`h-8 rounded-lg text-[11.5px] font-extrabold transition-colors ${
-                          active ? "bg-ink text-white" : "text-ink/65 hover:bg-surface"
+                          active ? "bg-ink text-white" : "text-ink-text/65 hover:bg-surface"
                         }`}
                       >
                         {st.label}
@@ -474,7 +462,7 @@ function ManageOrdersModal({
           )}
 
           {!paid && menu.length > 0 && (
-            <div className="flex items-center gap-2 rounded-2xl border border-dashed border-ink/20 p-3">
+            <div className="flex items-center gap-2 rounded-2xl border border-dashed border-ink-text/20 p-3">
               <select
                 value={addMenuId}
                 onChange={(e) => setAddMenuId(e.target.value)}
@@ -534,11 +522,11 @@ function DiscountModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-xs" onClick={onClose}>
+    <div className="fixed inset-0 z-50 grid place-items-center bg-scrim/50 p-4 backdrop-blur-xs" onClick={onClose}>
       <form
         onSubmit={(e) => void submit(e)}
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-[380px] overflow-hidden rounded-3xl bg-white text-ink shadow-lift"
+        className="w-full max-w-[380px] overflow-hidden rounded-3xl bg-white text-ink-text shadow-lift"
       >
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
           <b className="text-[15.5px] font-extrabold">Discount · Table {table}</b>
@@ -552,21 +540,21 @@ function DiscountModal({
             <button
               type="button"
               onClick={() => setType("percent")}
-              className={`h-9 rounded-lg font-extrabold ${type === "percent" ? "bg-ink text-white" : "text-ink/70"}`}
+              className={`h-9 rounded-lg font-extrabold ${type === "percent" ? "bg-ink text-white" : "text-ink-text/70"}`}
             >
               Percentage (%)
             </button>
             <button
               type="button"
               onClick={() => setType("flat")}
-              className={`h-9 rounded-lg font-extrabold ${type === "flat" ? "bg-ink text-white" : "text-ink/70"}`}
+              className={`h-9 rounded-lg font-extrabold ${type === "flat" ? "bg-ink text-white" : "text-ink-text/70"}`}
             >
               Flat Amount (₹)
             </button>
           </div>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-ink/80">{type === "percent" ? "Discount %" : "Discount Amount (₹)"}</span>
+            <span className="mb-1 block font-bold text-ink-text/80">{type === "percent" ? "Discount %" : "Discount Amount (₹)"}</span>
             <input
               type="number"
               min="0"
@@ -575,18 +563,18 @@ function DiscountModal({
               value={value}
               onChange={(e) => setValue(e.target.value)}
               placeholder={type === "percent" ? "e.g. 10" : "e.g. 50"}
-              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1 block font-bold text-ink/80">Reason (optional)</span>
+            <span className="mb-1 block font-bold text-ink-text/80">Reason (optional)</span>
             <input
               type="text"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
               placeholder="e.g. Regular guest, coupon"
-              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink focus:bg-white"
+              className="h-10 w-full rounded-xl border border-line bg-surface px-3 font-semibold outline-none focus:border-ink-text focus:bg-white"
             />
           </label>
         </div>

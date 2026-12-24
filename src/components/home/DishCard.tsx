@@ -27,7 +27,7 @@ export function DishCard({ item, tint, qty, onAdd, onRemove, priority, soldOut }
       className={`flex flex-col rounded-[26px] bg-surface p-2 ${soldOut ? "opacity-60 grayscale" : ""}`}
     >
       <div className="relative aspect-[4/3] overflow-hidden rounded-[20px]" style={{ background: tint }}>
-        <Image src={item.image} alt={item.name} fill sizes="(max-width: 440px) 45vw, 200px" className="object-cover" priority={priority} />
+        <Image src={item.image} alt={item.name} fill sizes="(max-width: 440px) 45vw, 200px" unoptimized={item.image.startsWith("/api/")} className="object-cover" priority={priority} />
         <span className="absolute top-2 left-2 flex items-center gap-0.5 rounded-full bg-white/90 px-2 py-0.5 text-[10.5px] font-bold backdrop-blur">
           {item.rating ? (
             <>
@@ -51,7 +51,7 @@ export function DishCard({ item, tint, qty, onAdd, onRemove, priority, soldOut }
           <VegMark veg={item.isVeg} />
           <span className="line-clamp-2 text-[13.5px] leading-tight font-bold">{item.name}</span>
         </p>
-        <p className="mt-1 truncate text-[11px] text-ink/55">{item.note}</p>
+        <p className="mt-1 truncate text-[11px] text-ink-text/55">{item.note}</p>
         <div className="mt-auto flex items-center justify-between pt-2.5">
           <span className="flex flex-col">
             <span className="text-[15px] font-extrabold">{formatINR(item.price, { whole: true })}</span>
@@ -105,7 +105,7 @@ function SpiceLevel({ level }: { level: number }) {
   return (
     <span className="flex" role="img" aria-label={`Spice level ${level} of 3`}>
       {[1, 2, 3].map((n) => (
-        <Flame key={n} className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink/15"}`} strokeWidth={2} />
+        <Flame key={n} className={`size-3.5 ${n <= level ? "fill-spice text-spice" : "text-ink-text/15"}`} strokeWidth={2} />
       ))}
     </span>
   );

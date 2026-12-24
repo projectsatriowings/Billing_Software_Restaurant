@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarClock, Mail, Printer, Receipt, Sparkles, Trash2 } from "lucide-react";
+import { BellRing, CalendarClock, Check, Edit3, Loader2, Plus, Printer, Receipt, Sparkles, Trash2, X } from "lucide-react";
 import type { AdminPayment, AdminTenant } from "@/lib/admin-types";
-import { monthlyValue, PLAN_LIST, PLANS, periodPrice } from "@/lib/plans";
+import { monthlyValue, PLAN_LIST, PLANS, periodPrice, type PlanInfo } from "@/lib/plans";
 import { METHOD_LABEL } from "./Dialogs";
 import { statusPill } from "./ClientsView";
 import { PLAN_COLOR, useStats } from "./OverviewView";
 import {
+  ago,
   amountDue,
   Avatar,
   Card,
@@ -19,7 +20,6 @@ import {
   inr,
   matches,
   Pill,
-  reminderMailto,
   type ConsoleApi,
   type DueInfo,
 } from "./kit";
@@ -102,7 +102,7 @@ export function SubscriptionsView({ api }: { api: ConsoleApi }) {
                       <td className="px-2.5 py-2.5">
                         <span className="flex items-center gap-1.5">
                           <i className="size-2.5 rounded-[3px]" style={{ background: PLAN_COLOR[t.plan] }} />
-                          {PLANS[t.plan].name}
+                          {PLANS[t.plan]?.name ?? t.plan}
                         </span>
                       </td>
                       <td className="px-2.5 py-2.5">
@@ -175,9 +175,6 @@ export function PaymentsView({ api }: { api: ConsoleApi }) {
               { id: "all", label: "All" },
             ]}
           />
-          <button type="button" onClick={() => api.openPayment()} disabled={!api.data.tenants.length} className="flex h-9 items-center gap-1.5 rounded-full bg-leaf-500 px-3.5 text-[12px] font-extrabold text-white hover:bg-leaf-600 disabled:opacity-40">
-            <Receipt className="size-3.5" /> Record payment
-          </button>
         </CardTitle>
         {rows.length === 0 ? (
           <Empty icon={<Receipt className="size-5" />} title="No payments here" text="When a restaurant pays its subscription, click Record payment — it makes an invoice and moves their paid-till date." />
@@ -331,10 +328,13 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
         <span className="min-w-0">
           <b className="block truncate text-[13px] font-extrabold">{t.name}</b>
           <small className="text-[11.5px] font-semibold text-muted">
-            {PLANS[t.plan].name} {t.billingCycle} · {inr(amountDue(t))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
+            {PLANS[t.plan]?.name ?? t.plan} {t.billingCycle} · {inr(amountDue(t, api.data.plans))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
           </small>
         </span>
       </button>
+      {t.paymentReminderAt && (
+        <Pill cls="bg-leaf-100 text-leaf-600">Reminded {ago(t.paymentReminderAt, api.now)}</Pill>
+      )}
       <Pill cls={d.cls}>{d.label}</Pill>
       <div className="flex gap-1.5">
         {t.status === "trial" && (
@@ -342,13 +342,13 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
             <Sparkles className="size-3.5" /> +7 days
           </button>
         )}
-        {t.ownerEmail ? (
-          <a href={reminderMailto(t, api.now)} className="flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-extrabold hover:bg-line">
-            <Mail className="size-3.5" /> Remind
-          </a>
-        ) : (
-          <span className="flex h-9 items-center rounded-full px-2 text-[11.5px] font-bold text-muted">No email</span>
-        )}
+        <button
+          type="button"
+          onClick={() => api.openRemind(t.id)}
+          className="flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-extrabold hover:bg-line"
+        >
+          <BellRing className="size-3.5" /> Remind
+        </button>
         <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-9 items-center gap-1 rounded-full bg-leaf-500 px-3.5 text-[12px] font-extrabold text-white hover:bg-leaf-600">
           <Receipt className="size-3.5" /> Paid
         </button>
@@ -363,28 +363,52 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
 
 export function PlansView({ api }: { api: ConsoleApi }) {
   const ts = api.data.tenants;
+  const plans = api.data.plans?.length ? api.data.plans : PLAN_LIST;
+  const [editing, setEditing] = useState<PlanInfo | null>(null);
+  const [creating, setCreating] = useState(false);
+
   return (
     <>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-[13px] font-bold text-muted">{plans.length} plans configured in Master DB</p>
+        <button
+          type="button"
+          onClick={() => setCreating(true)}
+          className="flex h-10 items-center gap-1.5 rounded-full bg-ink px-4 text-[13px] font-extrabold text-white hover:bg-ink-soft"
+        >
+          <Plus className="size-4" /> New plan
+        </button>
+      </div>
+
       <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        {PLAN_LIST.map((p) => {
+        {plans.map((p) => {
           const on = ts.filter((t) => t.plan === p.id);
           const paying = on.filter((t) => t.status === "active");
-          const mrr = paying.reduce((s, t) => s + monthlyValue(t.plan, t.billingCycle), 0);
+          const mrr = paying.reduce((s, t) => s + monthlyValue(t.plan, t.billingCycle, plans), 0);
           const collected = api.data.payments.filter((x) => x.plan === p.id).reduce((s, x) => s + x.amount, 0);
           const dark = p.id === "pro";
           return (
             <div key={p.id} className={`flex flex-col rounded-3xl border p-5 shadow-soft ${dark ? "border-ink bg-ink text-white" : "border-white bg-white/95"}`}>
               <span className="flex items-center gap-2">
-                <i className="size-3 rounded-[4px]" style={{ background: dark ? "#7fa53a" : PLAN_COLOR[p.id] }} />
-                <b className="text-[17px] font-extrabold">{p.name}</b>
-                <span className={`ml-auto rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${dark ? "bg-white/12" : "bg-surface"}`}>{on.length} shops</span>
+                <i className="size-3 rounded-[4px]" style={{ background: dark ? "#7fa53a" : (PLAN_COLOR[p.id] ?? "#7fa53a") }} />
+                <b className="truncate text-[17px] font-extrabold">{p.name}</b>
+                <span className={`ml-auto shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${dark ? "bg-white/12" : "bg-surface"}`}>{on.length} shops</span>
+                <button
+                  type="button"
+                  onClick={() => setEditing(p)}
+                  aria-label={`Edit ${p.name} plan`}
+                  title="Edit plan"
+                  className={`grid size-8 shrink-0 place-items-center rounded-full transition ${dark ? "bg-white/12 text-white hover:bg-white/25" : "bg-surface text-ink hover:bg-line"}`}
+                >
+                  <Edit3 className="size-3.5" />
+                </button>
               </span>
               <p className="mt-3 text-[28px] leading-none font-extrabold tracking-tight">
                 {inr(p.monthlyPrice)}
                 <small className={`text-[13px] font-bold ${dark ? "text-white/60" : "text-muted"}`}> /month</small>
               </p>
               <p className={`mt-1 text-[12px] font-bold ${dark ? "text-white/60" : "text-muted"}`}>
-                or {inr(p.yearlyPrice)} /year · saves {inr(p.monthlyPrice * 12 - p.yearlyPrice)}
+                or {inr(p.yearlyPrice)} /year · saves {inr(Math.max(0, p.monthlyPrice * 12 - p.yearlyPrice))}
               </p>
               <p className={`mt-3 text-[12.5px] font-semibold ${dark ? "text-white/80" : "text-ink/80"}`}>{p.summary}</p>
               <div className={`mt-auto grid grid-cols-2 gap-2 pt-4 text-[11.5px] font-bold ${dark ? "text-white/60" : "text-muted"}`}>
@@ -408,7 +432,7 @@ export function PlansView({ api }: { api: ConsoleApi }) {
       <Card className="p-4 sm:p-5">
         <CardTitle title="Who is on which plan" />
         <div className="mt-3 grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-4">
-          {PLAN_LIST.map((p) => {
+          {plans.map((p) => {
             const on = ts.filter((t) => t.plan === p.id);
             return (
               <div key={p.id} className="rounded-2xl bg-surface p-3">
@@ -431,9 +455,248 @@ export function PlansView({ api }: { api: ConsoleApi }) {
           })}
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-[11.5px] font-semibold text-muted">
-          <CalendarClock className="size-3.5" /> Prices are set in the app&apos;s plan list. Changing a client&apos;s plan takes effect from their next payment.
+          <CalendarClock className="size-3.5" /> Plans &amp; pricing are saved in the Master DB. Changes apply to new signups and future renewals.
         </p>
       </Card>
+
+      {(creating || editing) && (
+        <PlanModal
+          initial={editing}
+          canDelete={Boolean(editing && ts.filter((t) => t.plan === editing.id).length === 0)}
+          onClose={() => {
+            setCreating(false);
+            setEditing(null);
+          }}
+          onSaved={async () => {
+            setCreating(false);
+            setEditing(null);
+            await api.reload();
+          }}
+        />
+      )}
     </>
+  );
+}
+
+function PlanModal({ initial, canDelete, onClose, onSaved }: {
+  initial: PlanInfo | null;
+  canDelete: boolean;
+  onClose: () => void;
+  onSaved: () => Promise<void>;
+}) {
+  const isNew = !initial;
+  const [name, setName] = useState(initial?.name ?? "");
+  const [id, setId] = useState(initial?.id ?? "");
+  const [monthlyPrice, setMonthlyPrice] = useState(String(initial?.monthlyPrice ?? 1999));
+  const [yearlyPrice, setYearlyPrice] = useState(String(initial?.yearlyPrice ?? 19990));
+  const [summary, setSummary] = useState(initial?.summary ?? "");
+  const defaultLimits = initial?.limits;
+  const [maxTables, setMaxTables] = useState(defaultLimits?.maxTables != null ? String(defaultLimits.maxTables) : "");
+  const [maxMenuItems, setMaxMenuItems] = useState(defaultLimits?.maxMenuItems != null ? String(defaultLimits.maxMenuItems) : "");
+  const [takeaway, setTakeaway] = useState(defaultLimits?.features.takeaway ?? true);
+  const [separateKitchen, setSeparateKitchen] = useState(defaultLimits?.features.separateKitchen ?? true);
+  const [reports, setReports] = useState(defaultLimits?.features.reports ?? true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/plans", {
+        method: isNew ? "POST" : "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          id: isNew ? id || name : initial.id,
+          name,
+          monthlyPrice: Number(monthlyPrice),
+          yearlyPrice: Number(yearlyPrice),
+          summary,
+          limits: {
+            maxTables: maxTables.trim() === "" ? null : Math.max(1, Number(maxTables)),
+            maxMenuItems: maxMenuItems.trim() === "" ? null : Math.max(1, Number(maxMenuItems)),
+            maxKitchens: separateKitchen ? null : 1,
+            features: {
+              menuAndKitchen: true,
+              counterAndPos: true,
+              takeaway,
+              separateKitchen,
+              tableGames: true,
+              reports,
+            },
+          },
+        }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? "Could not save plan");
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not save plan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!initial || !confirm(`Delete "${initial.name}" plan?`)) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/admin/plans", {
+        method: "DELETE",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ id: initial.id }),
+      });
+      const json = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(json?.error ?? "Could not delete plan");
+      await onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not delete plan");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center bg-ink/45 p-4 backdrop-blur-[2px]" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div role="dialog" aria-modal="true" aria-label={isNew ? "New plan" : `Edit ${initial.name}`} className="relative w-full max-w-[440px] rounded-3xl bg-white p-6 text-ink shadow-lift">
+        <button type="button" onClick={onClose} aria-label="Close" className="absolute top-4 right-4 grid size-9 place-items-center rounded-full bg-surface hover:bg-line">
+          <X className="size-4" />
+        </button>
+        <h2 className="text-[20px] font-extrabold">{isNew ? "Create new plan" : `Edit ${initial.name}`}</h2>
+        <p className="mt-0.5 text-[12px] font-semibold text-muted">Saved in Master DB · updates pricing immediately</p>
+
+        <form onSubmit={(e) => void submit(e)} className="mt-4 space-y-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-[12px] font-bold text-muted">Plan name</span>
+              <input
+                required
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                placeholder="Gold"
+                maxLength={40}
+                className="mt-1 h-11 w-full rounded-2xl bg-surface px-3.5 text-[13.5px] font-bold outline-none focus:ring-2 focus:ring-ink"
+              />
+            </label>
+            {isNew && (
+              <label className="block">
+                <span className="text-[12px] font-bold text-muted">Plan ID (optional)</span>
+                <input
+                  value={id}
+                  onChange={(e) => setId(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ""))}
+                  placeholder="gold"
+                  maxLength={32}
+                  className="mt-1 h-11 w-full rounded-2xl bg-surface px-3.5 font-mono text-[13.5px] font-bold outline-none focus:ring-2 focus:ring-ink"
+                />
+              </label>
+            )}
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block">
+              <span className="text-[12px] font-bold text-muted">Monthly price (₹)</span>
+              <input
+                required
+                type="number"
+                min={0}
+                value={monthlyPrice}
+                onChange={(e) => setMonthlyPrice(e.target.value)}
+                className="mt-1 h-11 w-full rounded-2xl bg-surface px-3.5 text-[14px] font-extrabold outline-none focus:ring-2 focus:ring-ink"
+              />
+            </label>
+            <label className="block">
+              <span className="text-[12px] font-bold text-muted">Yearly price (₹)</span>
+              <input
+                required
+                type="number"
+                min={0}
+                value={yearlyPrice}
+                onChange={(e) => setYearlyPrice(e.target.value)}
+                className="mt-1 h-11 w-full rounded-2xl bg-surface px-3.5 text-[14px] font-extrabold outline-none focus:ring-2 focus:ring-ink"
+              />
+            </label>
+          </div>
+
+          <label className="block">
+            <span className="text-[12px] font-bold text-muted">Features / summary</span>
+            <textarea
+              rows={2}
+              value={summary}
+              onChange={(e) => setSummary(e.target.value)}
+              maxLength={200}
+              placeholder="Up to 25 tables · Counter, POS, Takeaway & Games"
+              className="mt-1 w-full rounded-2xl bg-surface p-3 text-[13px] font-semibold outline-none focus:ring-2 focus:ring-ink"
+            />
+          </label>
+
+          <div className="rounded-2xl bg-surface p-3 space-y-2.5">
+            <span className="block text-[11.5px] font-extrabold uppercase tracking-wider text-muted">Modules & DB Limits</span>
+            <div className="grid grid-cols-2 gap-2.5">
+              <label className="block">
+                <span className="text-[11px] font-bold text-muted">Max tables (blank = ∞)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={maxTables}
+                  onChange={(e) => setMaxTables(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-3 text-[13px] font-bold outline-none focus:ring-2 focus:ring-ink"
+                />
+              </label>
+              <label className="block">
+                <span className="text-[11px] font-bold text-muted">Max menu items (blank = ∞)</span>
+                <input
+                  type="number"
+                  min={1}
+                  value={maxMenuItems}
+                  onChange={(e) => setMaxMenuItems(e.target.value)}
+                  placeholder="Unlimited"
+                  className="mt-1 h-9 w-full rounded-xl bg-white px-3 text-[13px] font-bold outline-none focus:ring-2 focus:ring-ink"
+                />
+              </label>
+            </div>
+            <div className="flex flex-wrap gap-3 pt-1 text-[12px] font-bold">
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={takeaway} onChange={(e) => setTakeaway(e.target.checked)} className="size-4 accent-leaf-500" />
+                Takeaway
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={separateKitchen} onChange={(e) => setSeparateKitchen(e.target.checked)} className="size-4 accent-leaf-500" />
+                Separate kitchens
+              </label>
+              <label className="flex items-center gap-1.5 cursor-pointer">
+                <input type="checkbox" checked={reports} onChange={(e) => setReports(e.target.checked)} className="size-4 accent-leaf-500" />
+                Sales analysis
+              </label>
+            </div>
+          </div>
+
+          {error && <p className="rounded-2xl bg-[#fdecea] px-3.5 py-2 text-[12px] font-bold text-nonveg">{error}</p>}
+
+          <div className="flex items-center gap-2 pt-1">
+            {canDelete && (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void remove()}
+                className="flex h-11 items-center gap-1.5 rounded-full bg-[#fdecea] px-4 text-[13px] font-extrabold text-nonveg hover:bg-[#fad8d4] disabled:opacity-50"
+              >
+                <Trash2 className="size-4" /> Delete
+              </button>
+            )}
+            <button
+              type="submit"
+              disabled={busy || !name.trim()}
+              className="ml-auto flex h-11 flex-1 items-center justify-center gap-2 rounded-full bg-ink text-[14px] font-extrabold text-white hover:bg-ink-soft disabled:opacity-45"
+            >
+              {busy ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
+              {isNew ? "Create plan" : "Save changes"}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   );
 }

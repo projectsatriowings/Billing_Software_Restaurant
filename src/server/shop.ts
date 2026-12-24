@@ -3,6 +3,7 @@
 
 import type { PayMethod } from "@/lib/api-types";
 import {
+  canShowUpi,
   DEFAULT_PAYMENTS,
   DEFAULT_POS,
   POS_CONNECTIONS,
@@ -13,8 +14,8 @@ import {
   type PosDeviceSettings,
   type PosProvider,
 } from "@/lib/payments";
-import { RESTAURANT } from "@/lib/restaurant";
-import { state } from "./db";
+import { RESTAURANT, resolveReceiptSettings, type ShopReceiptSettings } from "@/lib/restaurant";
+import { currentTenant, state } from "./db";
 
 export interface WifiSettings {
   ssid: string;
@@ -23,7 +24,12 @@ export interface WifiSettings {
   show: boolean;
 }
 
-export const wifiSettings = (): WifiSettings => state().settings.wifi ?? { ssid: RESTAURANT.wifi.ssid, password: RESTAURANT.wifi.password, show: true };
+export const wifiSettings = (): WifiSettings =>
+  state().settings.wifi ?? {
+    ssid: currentTenant() ? "" : RESTAURANT.wifi.ssid,
+    password: RESTAURANT.wifi.password,
+    show: !currentTenant(),
+  };
 
 /** What guests see, or null when the shop doesn't share its Wi-Fi. */
 export function guestWifi() {
@@ -42,9 +48,13 @@ export function paymentSettings(): PaymentSettings {
   };
 }
 
-/** Throws when the shop has switched this way of paying off. */
+/** Throws when the shop has switched this way of paying off or UPI is not configured in live mode. */
 export function checkMethod(method: PayMethod) {
-  if (!paymentSettings().methods[method]) throw new Error(`${method.toUpperCase()} isn't taken here — choose another way to pay`);
+  const p = paymentSettings();
+  if (!p.methods[method]) throw new Error(`${method.toUpperCase()} isn't taken here — choose another way to pay`);
+  if (method === "upi" && p.live && !canShowUpi(p)) {
+    throw new Error("UPI not set up — add your UPI ID in Payments & Wi-Fi");
+  }
 }
 
 export interface ShopSettingsView {
@@ -52,9 +62,29 @@ export interface ShopSettingsView {
   shopName: string;
   wifi: WifiSettings;
   payments: PaymentSettings;
+  /** the shop details printed on bills (Counter → Shop settings) */
+  receipt: ShopReceiptSettings;
+  /** a registered restaurant (has its own login and web address), not the demo store */
+  registered: boolean;
 }
 
-export const viewShopSettings = (now = Date.now()): ShopSettingsView => ({ now, shopName: RESTAURANT.name, wifi: wifiSettings(), payments: paymentSettings() });
+/** The shop's name as guests should see it: its bill settings, else the registered name, else the demo store's. */
+export const shopName = () => state().settings.receipt?.name?.trim() || currentTenant()?.name || RESTAURANT.name;
+
+/** "/r/<slug>" for a registered restaurant (its guest links and QR codes), "" for the demo store. */
+export const tenantPrefix = () => {
+  const t = currentTenant();
+  return t ? `/r/${t.slug}` : "";
+};
+
+export const viewShopSettings = (now = Date.now()): ShopSettingsView => ({
+  now,
+  shopName: shopName(),
+  wifi: wifiSettings(),
+  payments: paymentSettings(),
+  receipt: { ...resolveReceiptSettings(state().settings.receipt), name: shopName() },
+  registered: Boolean(currentTenant()),
+});
 
 export function saveWifi(input: Partial<WifiSettings>) {
   const ssid = String(input.ssid ?? "").trim();
@@ -107,7 +137,7 @@ export function savePayments(input: Partial<PaymentSettings>) {
   if (upiId && !UPI_ID.test(upiId)) throw new Error("That UPI ID doesn't look right — it's like name@bank");
   if (payeeName.length > 50) throw new Error("Keep the payee name under 50 letters");
   const live = Boolean(input.live);
-  if (live && methods.upi && !upiId) throw new Error("Add the shop's UPI ID, or switch UPI off, before taking real payments");
+  if (live && methods.upi && !upiId) throw new Error("Add your UPI ID to accept UPI payments.");
   const pos = input.pos ? cleanPos(input.pos, current.pos ?? DEFAULT_POS) : (current.pos ?? DEFAULT_POS);
   state().settings.payments = { live, upiId, payeeName: payeeName || "", methods, pos };
 }

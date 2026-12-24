@@ -1,7 +1,8 @@
 "use client";
 
+import { GuestShopBadge } from "@/components/ShopLogo";
 import { AnimatePresence, motion } from "motion/react";
-import { Check, ClipboardList, ConciergeBell, Flame, Search, ShoppingBag, Smile, UtensilsCrossed } from "lucide-react";
+import { Check, ClipboardList, ConciergeBell, Flame, Search, ShoppingBag, Smile } from "lucide-react";
 import type { OrderStage } from "@/lib/order";
 import { STAGES } from "@/lib/order";
 import { ChefMascot } from "@/components/mascot/ChefMascot";
@@ -47,8 +48,8 @@ export function CurvedHero({
       <svg className="absolute inset-0 h-full w-full" viewBox={`0 0 ${VIEW_W} ${VIEW_H}`} aria-hidden="true">
         <defs>
           <linearGradient id="heroG" x1="0" y1="0" x2="0.35" y2="1">
-            <stop offset="0" stopColor="#EAF4DC" />
-            <stop offset="1" stopColor="#CFE5B4" />
+            <stop offset="0" style={{ stopColor: "var(--color-hero-top)" }} />
+            <stop offset="1" style={{ stopColor: "var(--color-hero-bottom)" }} />
           </linearGradient>
           <clipPath id="heroClip">
             <path d={HERO_PATH} />
@@ -68,7 +69,7 @@ export function CurvedHero({
         <motion.path
           d={TRACK_D}
           fill="none"
-          stroke="var(--color-ink)"
+          stroke="var(--color-ink-text)"
           strokeWidth="2.5"
           strokeLinecap="round"
           initial={false}
@@ -79,12 +80,10 @@ export function CurvedHero({
 
       {/* top bar */}
       <div className="absolute inset-x-4 top-4 grid grid-cols-[1fr_auto_1fr] items-center gap-2 min-[380px]:inset-x-5">
-        <div className="grid size-11 place-items-center rounded-full bg-white text-leaf-600 shadow-soft">
-          <UtensilsCrossed className="size-5" strokeWidth={2.2} />
-        </div>
+        <GuestShopBadge />
         <div className="text-center whitespace-nowrap">
           <h1 className="text-[17px] leading-tight font-extrabold tracking-tight">Your Order</h1>
-          <p className="text-[11.5px] font-medium text-ink/55">
+          <p className="text-[11.5px] font-medium text-ink-text/55">
             Table {table} · #{orderId}
           </p>
         </div>
@@ -108,7 +107,7 @@ export function CurvedHero({
         type="button"
         onClick={onChefTap}
         aria-label={`${chefName} ${pillText}`}
-        className="absolute left-1/2 -translate-x-1/2 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ink/20"
+        className="absolute left-1/2 -translate-x-1/2 rounded-full outline-none focus-visible:ring-4 focus-visible:ring-ink-text/20"
         style={{ top: pctY(CHEF.top), width: pctX(CHEF.size), aspectRatio: "1" }}
       >
         <svg className="absolute -inset-[8%] animate-spin-slow" viewBox="0 0 178 178" aria-hidden="true">
@@ -161,7 +160,7 @@ export function CurvedHero({
                     ? "size-[42px] bg-ink text-white animate-ring"
                     : isDone
                       ? "size-9 bg-white text-leaf-600 shadow-soft"
-                      : "size-9 border border-white bg-white/55 text-ink/40",
+                      : "size-9 border border-white bg-white/55 text-ink-text/40",
                 ].join(" ")}
                 initial={false}
                 animate={{ scale: isNow ? 1 : 0.97 }}
@@ -183,7 +182,7 @@ export function CurvedHero({
               </motion.span>
               <span
                 className={`absolute left-0 -translate-x-1/2 text-[11px] whitespace-nowrap ${
-                  isNow ? "font-bold text-ink" : isDone ? "font-semibold text-ink/70" : "font-medium text-ink/45"
+                  isNow ? "font-bold text-ink-text" : isDone ? "font-semibold text-ink-text/70" : "font-medium text-ink-text/45"
                 }`}
                 style={{ top: isNow ? 25 : 22 }}
               >
@@ -202,7 +201,7 @@ function IconButton({ label, children }: { label: string; children: React.ReactN
     <button
       type="button"
       aria-label={label}
-      className="relative grid size-11 place-items-center rounded-full bg-white text-ink shadow-soft transition active:scale-95"
+      className="relative grid size-11 place-items-center rounded-full bg-white text-ink-text shadow-soft transition active:scale-95"
     >
       {children}
     </button>

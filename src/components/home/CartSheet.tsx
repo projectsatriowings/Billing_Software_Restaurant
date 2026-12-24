@@ -7,6 +7,9 @@ import type { MenuDish } from "@/lib/menu";
 import { GST_RATE, formatINR } from "@/lib/order";
 import type { Lines } from "@/lib/table-store";
 
+/** Per dish: how many this table already ordered (from any phone), and by whom. */
+export type AlreadyOrdered = Record<string, { qty: number; names: string[] }>;
+
 interface Props {
   open: boolean;
   table: number;
@@ -19,10 +22,13 @@ interface Props {
   placing?: boolean;
   note: string;
   onNote: (note: string) => void;
+  name: string;
+  onName: (name: string) => void;
+  ordered: AlreadyOrdered;
   soldOut: Set<string>;
 }
 
-export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove, onPlace, placing, note, onNote, soldOut }: Props) {
+export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove, onPlace, placing, note, onNote, name, onName, ordered, soldOut }: Props) {
   const lines = Object.entries(cart).flatMap(([id, qty]) => {
     const item = lookup.get(id);
     return item ? [{ item, qty }] : [];
@@ -37,7 +43,7 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
           <motion.button
             type="button"
             aria-label="Close cart"
-            className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]"
+            className="absolute inset-0 bg-scrim/35 backdrop-blur-[2px]"
             onClick={onClose}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -74,14 +80,20 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                     className="flex items-center gap-3 rounded-3xl bg-surface p-2 pr-3"
                   >
                     <span className="relative size-14 shrink-0 overflow-hidden rounded-2xl" style={{ background: item.tint }}>
-                      <Image src={item.image} alt="" fill sizes="56px" className="object-cover" />
+                      <Image src={item.image} alt="" fill sizes="56px" unoptimized={item.image.startsWith("/api/")} className="object-cover" />
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-[14px] font-bold">{item.name}</span>
                       {soldOut.has(item.id) ? (
                         <span className="text-[12px] font-bold text-nonveg">Sold out — please remove</span>
                       ) : (
-                        <span className="text-[12px] font-semibold text-ink/60">{formatINR(item.price * qty, { whole: true })}</span>
+                        <span className="text-[12px] font-semibold text-ink-text/60">{formatINR(item.price * qty, { whole: true })}</span>
+                      )}
+                      {ordered[item.id] && (
+                        <span className="mt-0.5 block text-[11.5px] leading-snug font-bold text-[#8a6100]">
+                          Already ordered ×{ordered[item.id].qty} at this table
+                          {ordered[item.id].names.length > 0 && ` · by ${ordered[item.id].names.join(", ")}`}
+                        </span>
                       )}
                     </span>
                     <span className="flex h-9 items-center gap-0.5 rounded-full bg-white p-1 shadow-soft">
@@ -102,7 +114,18 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
             {lines.length > 0 && (
               <div className="px-5 pt-4">
                 <label className="mb-3 block">
-                  <span className="mb-1.5 block text-[12px] font-semibold text-ink/60">Note for the kitchen (optional)</span>
+                  <span className="mb-1.5 block text-[12px] font-semibold text-ink-text/60">Your name (optional) — friends at the table see who ordered</span>
+                  <input
+                    value={name}
+                    onChange={(e) => onName(e.target.value)}
+                    maxLength={30}
+                    autoComplete="given-name"
+                    placeholder="e.g. Priya"
+                    className="h-11 w-full rounded-2xl bg-surface px-4 text-[13.5px] outline-none placeholder:text-muted"
+                  />
+                </label>
+                <label className="mb-3 block">
+                  <span className="mb-1.5 block text-[12px] font-semibold text-ink-text/60">Note for the kitchen (optional)</span>
                   <input
                     value={note}
                     onChange={(e) => onNote(e.target.value)}
@@ -111,13 +134,13 @@ export function CartSheet({ open, table, cart, lookup, onClose, onAdd, onRemove,
                     className="h-11 w-full rounded-2xl bg-surface px-4 text-[13.5px] outline-none placeholder:text-muted"
                   />
                 </label>
-                <div className="flex justify-between text-[13px] text-ink/65">
+                <div className="flex justify-between text-[13px] text-ink-text/65">
                   <span>Item total</span>
-                  <span className="font-medium text-ink">{formatINR(subtotal)}</span>
+                  <span className="font-medium text-ink-text">{formatINR(subtotal)}</span>
                 </div>
-                <div className="mt-1 flex justify-between text-[13px] text-ink/65">
+                <div className="mt-1 flex justify-between text-[13px] text-ink-text/65">
                   <span>GST ({Math.round(GST_RATE * 100)}%)</span>
-                  <span className="font-medium text-ink">{formatINR(gst)}</span>
+                  <span className="font-medium text-ink-text">{formatINR(gst)}</span>
                 </div>
                 <motion.button
                   type="button"

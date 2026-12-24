@@ -29,7 +29,7 @@ function timerOf(t: KitchenTicket, now: number) {
 }
 
 const TONE = {
-  new: "bg-surface text-ink",
+  new: "bg-surface text-ink-text",
   ok: "bg-leaf-100 text-leaf-600",
   warn: "bg-[#fdf5e1] text-[#b07a00]",
   late: "bg-[#fdecea] text-nonveg",
@@ -65,7 +65,7 @@ export function Ticket({
       transition={{ type: "spring", stiffness: 380, damping: 30 }}
       className={`rounded-[24px] border-2 p-3.5 shadow-soft transition-[box-shadow,translate,border-color] duration-300 hover:-translate-y-0.5 hover:shadow-lift ${
         t.status === "ready" ? "bg-leaf-50" : "bg-white"
-      } ${late ? "border-nonveg" : fresh ? "border-ink" : "border-transparent"}`}
+      } ${late ? "border-nonveg" : fresh ? "border-ink-text" : "border-transparent"}`}
     >
       {/* head */}
       <div className="flex items-center gap-2.5">
@@ -84,7 +84,7 @@ export function Ticket({
             {fresh && <span className="ml-1.5 animate-pulse rounded-full bg-leaf-500 px-1.5 py-0.5 align-[2px] text-[10px] text-white">NEW</span>}
           </p>
           <p className="truncate text-[11.5px] font-semibold text-muted">
-            {station === "all" && sections > 1 && <b className="font-extrabold text-ink/70">{t.stationName} · </b>}
+            {station === "all" && sections > 1 && <b className="font-extrabold text-ink-text/70">{t.stationName} · </b>}
             {!t.cook && t.status === "ready"
               ? "No cooking — hand it out"
               : t.status === "new"
@@ -126,14 +126,14 @@ export function Ticket({
                       : isDone
                         ? "bg-leaf-50"
                         : station !== "all"
-                          ? "bg-surface ring-1 ring-ink/12 hover:bg-[#efefea]"
+                          ? "bg-surface ring-1 ring-ink-text/12 hover:bg-[#efefea]"
                           : "bg-surface hover:bg-[#efefea]"
                 }`}
                 aria-label={`${isDone ? "Undo" : "Mark done"}: ${it.qty} × ${it.name}`}
               >
                 <span className="grid h-[30px] min-w-[30px] place-items-center rounded-[10px] bg-white text-[14px] font-extrabold">{it.qty}</span>
                 <span className="min-w-0 flex-1">
-                  <span className={`flex items-center gap-1.5 text-[14px] font-bold ${isDone && t.status !== "ready" ? "text-ink/45 line-through" : ""}`}>
+                  <span className={`flex items-center gap-1.5 text-[14px] font-bold ${isDone && t.status !== "ready" ? "text-ink-text/45 line-through" : ""}`}>
                     <VegMark veg={it.isVeg} /> <span className="truncate">{it.name}</span>
                   </span>
                   {isDone && !other && t.status === "cooking" && (
@@ -178,7 +178,7 @@ export function Ticket({
               disabled={busy}
               onClick={() => act("all-ready", t)}
               title={`Mark these ${t.stationName} dishes ready`}
-              className="h-[44px] rounded-full bg-leaf-500 px-4 text-[13.5px] font-bold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_rgb(127_165_58/0.4)] disabled:opacity-60"
+              className="h-[44px] rounded-full bg-leaf-500 px-4 text-[13.5px] font-bold text-white hover:bg-leaf-600 hover:shadow-[0_8px_20px_color-mix(in_srgb,var(--color-leaf-500)_40%,transparent)] disabled:opacity-60"
             >
               Mark ready
             </button>
@@ -188,20 +188,20 @@ export function Ticket({
           <>
             {t.takeaway !== null ? (
               <span className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3 pl-1.5 text-[12px] font-bold text-leaf-600">
-                <span className="grid size-6 place-items-center rounded-full bg-peach text-ink">
+                <span className="grid size-6 place-items-center rounded-full bg-peach text-ink-text">
                   <ShoppingBag className="size-3.5" />
                 </span>
                 Counter notified
               </span>
             ) : (
               <span className="flex items-center gap-2 rounded-full bg-white py-1.5 pr-3 pl-1.5 text-[12px] font-bold text-leaf-600">
-                <span className="grid size-6 place-items-center rounded-full bg-peach text-[10px] font-extrabold text-ink">
+                <span className="grid size-6 place-items-center rounded-full bg-peach text-[10px] font-extrabold text-ink-text">
                   {waiterName.split(" ").map((w) => w[0]).join("").slice(0, 2)}
                 </span>
                 {waiterName.split(" ")[0]} notified
               </span>
             )}
-            <button type="button" disabled={busy} onClick={() => act("picked", t)} className="h-[44px] min-w-[110px] flex-1 rounded-full border-[1.5px] border-ink/12 bg-white text-[13.5px] font-bold hover:border-ink hover:bg-ink hover:text-white disabled:opacity-60">
+            <button type="button" disabled={busy} onClick={() => act("picked", t)} className="h-[44px] min-w-[110px] flex-1 rounded-full border-[1.5px] border-ink-text/12 bg-white text-[13.5px] font-bold hover:border-ink-text hover:bg-ink hover:text-white disabled:opacity-60">
               {t.takeaway !== null ? "Handed over" : "Picked up"}
             </button>
             <button type="button" disabled={busy} onClick={() => act("back-to-cooking", t)} title="Send back to cooking" aria-label="Send back to cooking" className="group grid size-[44px] shrink-0 place-items-center rounded-full bg-white hover:bg-surface">

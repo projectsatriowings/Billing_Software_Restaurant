@@ -4,6 +4,7 @@ import Link from "next/link";
 import { motion } from "motion/react";
 import { BellRing, Gamepad2, House, ReceiptText } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { useTableHref } from "@/components/TableLinks";
 
 type Tab = "home" | "orders" | "play" | "waiter";
 
@@ -22,6 +23,7 @@ const TABS: { id: Tab; label: string; Icon: LucideIcon }[] = [
 
 /** Floating black capsule with round buttons; the active tab expands into a white pill. */
 export function BottomNav({ table, active, onCallWaiter }: Props) {
+  const tableHref = useTableHref();
   return (
     <nav
       aria-label="Main"
@@ -31,12 +33,12 @@ export function BottomNav({ table, active, onCallWaiter }: Props) {
         {TABS.map(({ id, label, Icon }) => {
           const on = id === active;
           const className = `relative flex h-12 items-center justify-center rounded-full text-[14px] font-semibold transition-colors ${
-            on ? "px-5 text-ink" : "w-12 border border-white/12 bg-white/[0.06] text-white/80 hover:text-white"
+            on ? "px-5 text-ink-text" : "w-12 border border-white/12 bg-white/[0.06] text-white/80 hover:text-white"
           }`;
           const content = (
             <>
               {on && (
-                <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 400, damping: 32 }} />
+                <motion.span layoutId="nav-active" className="absolute inset-0 rounded-full bg-white [--color-white:#fff]" transition={{ type: "spring", stiffness: 400, damping: 32 }} />
               )}
               <span className="relative flex items-center gap-2">
                 <Icon className="size-5" strokeWidth={2} />
@@ -51,9 +53,11 @@ export function BottomNav({ table, active, onCallWaiter }: Props) {
               </button>
             );
           }
-          const href = id === "orders" ? `/table/${table}/orders` : id === "play" ? `/table/${table}/play` : `/table/${table}`;
+          const href = id === "orders" ? tableHref(`/table/${table}/orders`) : id === "play" ? tableHref(`/table/${table}/play`) : tableHref(`/table/${table}`);
           return (
-            <Link key={id} href={href} aria-current={on ? "page" : undefined} className={className}>
+            // Orders and Play are loaded before the tap, so they open at once (the menu page is kept
+            // from the guest's first visit; see staleTimes in next.config)
+            <Link key={id} href={href} prefetch={id === "home" ? undefined : true} aria-current={on ? "page" : undefined} className={className}>
               {content}
             </Link>
           );

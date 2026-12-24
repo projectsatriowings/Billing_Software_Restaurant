@@ -87,6 +87,10 @@ export const GET = route({ history: true }, async (req: Request) => {
         }
       : baseLimits;
     const usage = await getUsageCounts(req);
+    const razorpayReady = Boolean(
+      (process.env.PLATFORM_RAZORPAY_KEY_ID?.trim() && process.env.PLATFORM_RAZORPAY_KEY_SECRET?.trim()) ||
+        (process.env.RAZORPAY_KEY_ID?.trim() && process.env.RAZORPAY_KEY_SECRET?.trim()),
+    );
 
     return Response.json({
       plan: activePlanId,
@@ -97,6 +101,11 @@ export const GET = route({ history: true }, async (req: Request) => {
       scheduledPlan: sched?.scheduled_plan ?? null,
       scheduledBillingCycle: sched?.scheduled_billing_cycle ?? null,
       scheduledStartsAt: sched?.scheduled_starts_at ? new Date(sched.scheduled_starts_at).getTime() : null,
+      paymentReminderAt: t.paymentReminderAt,
+      paymentReminderMsg: t.paymentReminderMsg,
+      tenantName: t.name,
+      ownerEmail: t.ownerEmail,
+      razorpayReady,
       limits,
       usage,
       plans,

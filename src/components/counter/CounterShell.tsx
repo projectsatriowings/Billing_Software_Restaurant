@@ -7,6 +7,7 @@ import { AlertTriangle, CreditCard, X } from "lucide-react";
 import { StaffGate } from "@/components/staff/StaffGate";
 import { CounterSidebar } from "./CounterSidebar";
 import { GuideTour } from "./GuideTour";
+import { PaymentReminderModal } from "./PaymentReminderModal";
 
 const SignOut = createContext<() => void>(() => {});
 const UnsavedCtx = createContext<(id: string, dirty: boolean) => void>(() => {});
@@ -107,6 +108,8 @@ export function CounterShell({ children }: { children: ReactNode }) {
               </motion.div>
               {/* first-time guide: stays mounted while it moves between pages */}
               <GuideTour />
+              {/* overdue / due this week / trial ending / Super Admin payment reminder popup */}
+              <PaymentReminderModal />
             </div>
 
             <AnimatePresence>

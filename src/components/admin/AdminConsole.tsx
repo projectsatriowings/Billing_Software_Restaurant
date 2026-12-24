@@ -26,7 +26,7 @@ import {
 import type { AdminOverview, AdminUsageView } from "@/lib/admin-types";
 import { applyFavicon } from "@/components/ShopLogo";
 import { PLANS } from "@/lib/plans";
-import { AddClientModal, RecordPaymentModal } from "./Dialogs";
+import { AddClientModal, RecordPaymentModal, RemindPaymentModal } from "./Dialogs";
 import { ClientDetailView, ClientsView } from "./ClientsView";
 import { PaymentsView, PlansView, RenewalsView, SubscriptionsView } from "./MoneyViews";
 import { OverviewView } from "./OverviewView";
@@ -66,6 +66,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
   const [toast, setToast] = useState<string | null>(null);
   const [clientId, setClientId] = useState<string | null>(null);
   const [payFor, setPayFor] = useState<string | null | undefined>(undefined);
+  const [remindFor, setRemindFor] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
 
   useEffect(() => {
@@ -174,6 +175,7 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
     },
     openClient: (id) => setClientId(id),
     openPayment: (tenantId) => setPayFor(tenantId ?? null),
+    openRemind: (tenantId) => setRemindFor(tenantId),
     openAdd: () => setAddOpen(true),
     refreshUsage: () => void loadUsage(true),
     reload: onReload,
@@ -444,6 +446,26 @@ export function AdminConsole({ overview, onSignedOut, onReload }: { overview: Ad
           }}
         />
       )}
+
+      {remindFor && (() => {
+        const target = data.tenants.find((x) => x.id === remindFor);
+        if (!target) return null;
+        return (
+          <RemindPaymentModal
+            tenant={target}
+            plans={data.plans}
+            now={now}
+            onClose={() => setRemindFor(null)}
+            onSubmit={async (message) => {
+              const r = await send("/api/admin/tenants/remind", "POST", { id: target.id, message });
+              if (r.ok) {
+                setRemindFor(null);
+                setToast(`Payment reminder popup sent to ${target.name}`);
+              }
+            }}
+          />
+        );
+      })()}
 
       {addOpen && (
         <AddClientModal

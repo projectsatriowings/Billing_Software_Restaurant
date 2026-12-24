@@ -41,6 +41,8 @@ ALTER TABLE tenants ADD COLUMN IF NOT EXISTS password_hash text;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS place_type text NOT NULL DEFAULT '';
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS razorpay_sub_id text;
 ALTER TABLE tenants ADD COLUMN IF NOT EXISTS autopay boolean NOT NULL DEFAULT false;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS payment_reminder_at timestamptz;
+ALTER TABLE tenants ADD COLUMN IF NOT EXISTS payment_reminder_msg text NOT NULL DEFAULT '';
 CREATE UNIQUE INDEX IF NOT EXISTS tenants_login_email ON tenants (lower(owner_email)) WHERE password_hash IS NOT NULL;
 
 -- subscription payments the restaurants make to the platform (one row = one invoice)
@@ -123,6 +125,10 @@ export interface TenantRecord {
   passwordHash: string | null;
   /** paid-up-to / trial-end time (ms), null = not set */
   planExpiresAt: number | null;
+  /** when Super Admin last sent an in-app payment reminder popup (ms) */
+  paymentReminderAt: number | null;
+  /** optional message shown inside the restaurant's payment reminder popup */
+  paymentReminderMsg: string;
   pool: pg.Pool;
 }
 
@@ -149,7 +155,7 @@ export interface TenantSummary {
 const g = globalThis as unknown as {
   __abcMasterPool?: pg.Pool;
   /** bump the name when MASTER_SCHEMA_SQL gains tables, so a running dev server sets them up too */
-  __abcMasterReadyV5?: Promise<void>;
+  __abcMasterReadyV6?: Promise<void>;
   __abcTenantPools?: Map<string, TenantRecord>;
 };
 
@@ -212,7 +218,7 @@ export function masterPool(): pg.Pool {
 }
 
 export function ensureMasterReady(): Promise<void> {
-  g.__abcMasterReadyV5 ??= (async () => {
+  g.__abcMasterReadyV6 ??= (async () => {
     const c = await withDbRetry(() => masterPool().connect());
     try {
       await c.query(MASTER_SCHEMA_SQL);
@@ -231,10 +237,10 @@ export function ensureMasterReady(): Promise<void> {
       c.release();
     }
   })().catch((e) => {
-    g.__abcMasterReadyV5 = undefined;
+    g.__abcMasterReadyV6 = undefined;
     throw e;
   });
-  return g.__abcMasterReadyV5;
+  return g.__abcMasterReadyV6;
 }
 
 /* ------------------------------------------------------------------ */
@@ -381,8 +387,10 @@ export async function resolveTenant(slug: string): Promise<TenantRecord> {
     db_url_enc: string;
     password_hash: string | null;
     plan_expires_at: Date | null;
+    payment_reminder_at: Date | null;
+    payment_reminder_msg: string | null;
   }>(
-    `SELECT id, slug, name, owner_name, owner_email, staff_pin, plan, status, billing_cycle, db_url_enc, password_hash, plan_expires_at FROM tenants WHERE slug = $1`,
+    `SELECT id, slug, name, owner_name, owner_email, staff_pin, plan, status, billing_cycle, db_url_enc, password_hash, plan_expires_at, payment_reminder_at, payment_reminder_msg FROM tenants WHERE slug = $1`,
     [clean],
   );
 
@@ -404,6 +412,8 @@ export async function resolveTenant(slug: string): Promise<TenantRecord> {
     billingCycle: row.billing_cycle === "yearly" ? "yearly" : "monthly",
     passwordHash: row.password_hash,
     planExpiresAt: row.plan_expires_at ? row.plan_expires_at.getTime() : null,
+    paymentReminderAt: row.payment_reminder_at ? row.payment_reminder_at.getTime() : null,
+    paymentReminderMsg: row.payment_reminder_msg ?? "",
     pool: makePgPool(dbUrl),
   };
   cache.set(clean, record);
@@ -590,6 +600,8 @@ export async function registerTenant(
     billingCycle,
     passwordHash,
     planExpiresAt: planExpiresAt ? planExpiresAt.getTime() : null,
+    paymentReminderAt: null,
+    paymentReminderMsg: "",
     pool,
   };
   (g.__abcTenantPools ??= new Map()).set(slug, record);
@@ -621,10 +633,12 @@ export async function listTenants(): Promise<AdminTenant[]> {
     total_paid: string | null;
     autopay: boolean;
     razorpay_sub_id: string | null;
+    payment_reminder_at: Date | null;
+    payment_reminder_msg: string | null;
   }>(
     `SELECT t.id, t.slug, t.name, t.owner_name, t.owner_email, t.staff_pin, t.plan, t.status, t.billing_cycle,
             t.plan_expires_at, t.notes, t.neon_db_name, t.created_at, (t.password_hash IS NOT NULL) AS has_login,
-            t.autopay, t.razorpay_sub_id, p.last_paid_at, p.total_paid
+            t.autopay, t.razorpay_sub_id, t.payment_reminder_at, t.payment_reminder_msg, p.last_paid_at, p.total_paid
      FROM tenants t
      LEFT JOIN (SELECT tenant_id, max(paid_at) AS last_paid_at, sum(amount) AS total_paid FROM tenant_payments GROUP BY tenant_id) p
        ON p.tenant_id = t.id
@@ -649,6 +663,8 @@ export async function listTenants(): Promise<AdminTenant[]> {
     totalPaid: Number(r.total_paid ?? 0),
     autopay: Boolean(r.autopay),
     razorpaySubId: r.razorpay_sub_id,
+    paymentReminderAt: r.payment_reminder_at ? r.payment_reminder_at.toISOString() : null,
+    paymentReminderMsg: r.payment_reminder_msg ?? "",
   }));
 }
 
@@ -756,6 +772,24 @@ export async function updateTenant(
   if (newHash) await logEvent("edit", "login password reset by admin", who);
   if (name !== prev.name || ownerName !== prev.owner_name || ownerEmail !== prev.owner_email || notes !== prev.notes)
     await logEvent("edit", "details updated", who);
+}
+
+/** Sends (or updates) an in-app payment reminder popup for a restaurant's counter screen. */
+export async function sendPaymentReminder(id: string, message?: string) {
+  await ensureMasterReady();
+  const cleanMsg = String(message ?? "").trim().slice(0, 300);
+  const res = await masterQuery<{ slug: string; name: string }>(
+    `UPDATE tenants
+     SET payment_reminder_at = now(),
+         payment_reminder_msg = $2
+     WHERE id = $1
+     RETURNING slug, name`,
+    [id, cleanMsg],
+  );
+  if (!res.rowCount) throw new Error("Client not found");
+  const t = res.rows[0];
+  evictTenantCache(t.slug);
+  await logEvent("reminder", cleanMsg ? `payment reminder sent: “${cleanMsg.slice(0, 120)}”` : "payment reminder popup sent", { id, name: t.name });
 }
 
 /**

@@ -5,7 +5,7 @@
 import { useEffect } from "react";
 import { X } from "lucide-react";
 import type { AdminEvent, AdminTenant } from "@/lib/admin-types";
-import { periodPrice } from "@/lib/plans";
+import { periodPrice, type PlanInfo } from "@/lib/plans";
 
 export const DAY = 86_400_000;
 
@@ -90,7 +90,7 @@ export function dueInfo(t: AdminTenant, now: number): DueInfo {
   return { kind: "paid", days, label: `Paid till ${fmtDateShort(t.planExpiresAt)}`, cls: PILL.green, attention: false };
 }
 
-export const amountDue = (t: AdminTenant) => periodPrice(t.plan, t.billingCycle);
+export const amountDue = (t: AdminTenant, plans?: readonly PlanInfo[]) => periodPrice(t.plan, t.billingCycle, plans);
 
 const AVATAR = ["#7fa53a", "#141414", "#6a8d2d", "#2a2a2a", "#9cbf5c", "#4b4b4b"];
 
@@ -227,6 +227,7 @@ export const EVENT_STYLE: Record<AdminEvent["kind"], { cls: string; label: strin
   plan: { cls: PILL.blue, label: "Plan" },
   status: { cls: PILL.amber, label: "Status" },
   trial: { cls: PILL.blue, label: "Trial" },
+  reminder: { cls: PILL.amber, label: "Reminder" },
   edit: { cls: PILL.grey, label: "Edit" },
   deleted: { cls: PILL.red, label: "Removed" },
 };
@@ -273,6 +274,7 @@ export interface ConsoleApi {
   go: (v: ViewId) => void;
   openClient: (id: string) => void;
   openPayment: (tenantId?: string) => void;
+  openRemind: (tenantId: string) => void;
   openAdd: () => void;
   refreshUsage: () => void;
   reload: () => void;

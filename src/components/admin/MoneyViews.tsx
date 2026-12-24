@@ -1,13 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarClock, Check, Edit3, Loader2, Mail, Plus, Printer, Receipt, Sparkles, Trash2, X } from "lucide-react";
+import { BellRing, CalendarClock, Check, Edit3, Loader2, Plus, Printer, Receipt, Sparkles, Trash2, X } from "lucide-react";
 import type { AdminPayment, AdminTenant } from "@/lib/admin-types";
 import { monthlyValue, PLAN_LIST, PLANS, periodPrice, type PlanInfo } from "@/lib/plans";
 import { METHOD_LABEL } from "./Dialogs";
 import { statusPill } from "./ClientsView";
 import { PLAN_COLOR, useStats } from "./OverviewView";
 import {
+  ago,
   amountDue,
   Avatar,
   Card,
@@ -19,7 +20,6 @@ import {
   inr,
   matches,
   Pill,
-  reminderMailto,
   type ConsoleApi,
   type DueInfo,
 } from "./kit";
@@ -175,9 +175,6 @@ export function PaymentsView({ api }: { api: ConsoleApi }) {
               { id: "all", label: "All" },
             ]}
           />
-          <button type="button" onClick={() => api.openPayment()} disabled={!api.data.tenants.length} className="flex h-9 items-center gap-1.5 rounded-full bg-leaf-500 px-3.5 text-[12px] font-extrabold text-white hover:bg-leaf-600 disabled:opacity-40">
-            <Receipt className="size-3.5" /> Record payment
-          </button>
         </CardTitle>
         {rows.length === 0 ? (
           <Empty icon={<Receipt className="size-5" />} title="No payments here" text="When a restaurant pays its subscription, click Record payment — it makes an invoice and moves their paid-till date." />
@@ -331,10 +328,13 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
         <span className="min-w-0">
           <b className="block truncate text-[13px] font-extrabold">{t.name}</b>
           <small className="text-[11.5px] font-semibold text-muted">
-            {PLANS[t.plan]?.name ?? t.plan} {t.billingCycle} · {inr(amountDue(t))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
+            {PLANS[t.plan]?.name ?? t.plan} {t.billingCycle} · {inr(amountDue(t, api.data.plans))} · {t.planExpiresAt ? fmtDate(t.planExpiresAt) : "no date"}
           </small>
         </span>
       </button>
+      {t.paymentReminderAt && (
+        <Pill cls="bg-leaf-100 text-leaf-600">Reminded {ago(t.paymentReminderAt, api.now)}</Pill>
+      )}
       <Pill cls={d.cls}>{d.label}</Pill>
       <div className="flex gap-1.5">
         {t.status === "trial" && (
@@ -342,13 +342,13 @@ function RenewalRow({ api, t, d }: { api: ConsoleApi; t: AdminTenant; d: DueInfo
             <Sparkles className="size-3.5" /> +7 days
           </button>
         )}
-        {t.ownerEmail ? (
-          <a href={reminderMailto(t, api.now)} className="flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-extrabold hover:bg-line">
-            <Mail className="size-3.5" /> Remind
-          </a>
-        ) : (
-          <span className="flex h-9 items-center rounded-full px-2 text-[11.5px] font-bold text-muted">No email</span>
-        )}
+        <button
+          type="button"
+          onClick={() => api.openRemind(t.id)}
+          className="flex h-9 items-center gap-1 rounded-full bg-white px-3 text-[12px] font-extrabold hover:bg-line"
+        >
+          <BellRing className="size-3.5" /> Remind
+        </button>
         <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-9 items-center gap-1 rounded-full bg-leaf-500 px-3.5 text-[12px] font-extrabold text-white hover:bg-leaf-600">
           <Receipt className="size-3.5" /> Paid
         </button>

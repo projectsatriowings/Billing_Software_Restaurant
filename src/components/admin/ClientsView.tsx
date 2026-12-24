@@ -17,7 +17,6 @@ import {
   Mail,
   Play,
   Plus,
-  Receipt,
   Save,
   Sparkles,
   Store,
@@ -212,7 +211,7 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
   const [manageOpen, setManageOpen] = useState(false);
   const [historyPage, setHistoryPage] = useState(1);
   const [invoicePage, setInvoicePage] = useState(1);
-  const [startDate, setStartDate] = useState(localDay(Date.now()));
+  const [startDate, setStartDate] = useState(() => localDay(Date.now()));
   const [endDate, setEndDate] = useState(localDay(t.planExpiresAt));
   const [schedPlan, setSchedPlan] = useState("");
   const [schedDate, setSchedDate] = useState(localDay(t.planExpiresAt));
@@ -445,9 +444,6 @@ export function ClientDetailView({ api, t, onBack, onDeleted }: { api: ConsoleAp
           </div>
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <button type="button" onClick={() => api.openPayment(t.id)} className="flex h-10 items-center gap-1.5 rounded-full bg-leaf-500 px-4 text-[12.5px] font-extrabold text-white hover:bg-leaf-600">
-              <Receipt className="size-4" /> Record payment
-            </button>
             <button
               type="button"
               onClick={() => setManageOpen((v) => !v)}

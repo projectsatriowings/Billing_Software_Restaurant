@@ -368,7 +368,7 @@ export async function resolveTenant(slug: string): Promise<TenantRecord> {
   if (!/^[a-z0-9-]{2,40}$/.test(clean)) throw new Error("Invalid restaurant URL");
   const cache = (g.__abcTenantPools ??= new Map());
   const hit = cache.get(clean);
-  if (hit) {
+  if (hit && Date.now() - ((hit as TenantRecord & { _cachedAt?: number })._cachedAt ?? 0) < 5000) {
     if (hit.status === "suspended") throw new Error("This restaurant account is suspended — contact support");
     return hit;
   }
@@ -416,6 +416,7 @@ export async function resolveTenant(slug: string): Promise<TenantRecord> {
     paymentReminderMsg: row.payment_reminder_msg ?? "",
     pool: makePgPool(dbUrl),
   };
+  (record as TenantRecord & { _cachedAt?: number })._cachedAt = Date.now();
   cache.set(clean, record);
   return record;
 }

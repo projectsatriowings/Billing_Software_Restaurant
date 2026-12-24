@@ -82,40 +82,43 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
     setBusy(true);
     setError(null);
     try {
-      const res = await fetch("/api/tenants/subscribe", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ plan, cycle }) });
+      const res = await fetch("/api/counter/subscription/create-order", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ slug: tenant.slug, planId: plan, billingCycle: cycle }),
+      });
       const order = (await res.json().catch(() => null)) as {
         error?: string;
-        subscriptionId?: string;
-        orderId?: string;
-        amount: number;
-        currency: string;
-        keyId: string;
-        description: string;
-        prefill: { name: string; email: string };
+        gatewayOrderId?: string;
+        amountMinor?: number;
+        currency?: string;
+        keyId?: string;
+        planName?: string;
       } | null;
-      if (!res.ok || !order) throw new Error(order?.error ?? "Couldn't start the payment");
+      if (!res.ok || !order?.gatewayOrderId || !order.keyId) throw new Error(order?.error ?? "Couldn't start the payment");
       await loadCheckout();
       const Razorpay = (window as unknown as { Razorpay: RazorpayCtor }).Razorpay;
       const rzp = new Razorpay({
         key: order.keyId,
-        amount: order.amount,
-        currency: order.currency,
-        ...(order.subscriptionId ? { subscription_id: order.subscriptionId } : { order_id: order.orderId }),
+        amount: order.amountMinor ?? 0,
+        currency: order.currency ?? "INR",
+        order_id: order.gatewayOrderId,
         name: "Atriowings",
-        description: order.description,
-        prefill: order.prefill,
+        description: `${order.planName ?? plan} (${cycle})`,
         theme: { color: "#7fa53a" },
         modal: { ondismiss: () => setBusy(false) },
         handler: async (r: RazorpayResponse) => {
           try {
-            const v = await fetch("/api/tenants/subscribe/verify", {
+            const v = await fetch("/api/counter/subscription/verify-payment", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({
-                subscriptionId: r.razorpay_subscription_id ?? order.subscriptionId,
-                orderId: r.razorpay_order_id ?? order.orderId,
-                paymentId: r.razorpay_payment_id,
-                signature: r.razorpay_signature,
+                slug: tenant.slug,
+                planId: plan,
+                billingCycle: cycle,
+                razorpay_order_id: r.razorpay_order_id ?? order.gatewayOrderId,
+                razorpay_payment_id: r.razorpay_payment_id,
+                razorpay_signature: r.razorpay_signature,
               }),
             });
             const j = (await v.json().catch(() => null)) as { error?: string; invoiceNo?: string } | null;
@@ -257,7 +260,7 @@ export function PlansScreen({ tenant, onPaid, onSignOut, onClose }: { tenant: Te
           <button
             type="button"
             onClick={() => void pay()}
-            disabled={busy || gateway?.ready === false}
+            disabled={busy}
             className="flex h-[50px] items-center justify-center gap-2 rounded-full bg-leaf-500 px-[26px] text-[14.5px] font-extrabold text-white shadow-[0_10px_22px_rgb(127_165_58/.35)] hover:bg-leaf-600 disabled:opacity-50"
           >
             {busy ? <Loader2 className="size-5 animate-spin" /> : <ShieldCheck className="size-[18px]" />}
